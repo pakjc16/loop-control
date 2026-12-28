@@ -7,6 +7,9 @@ const svc = (over = {}) => {
   const dev = new SimDevice(); const host = { poll() {}, readings: () => ({}), state: () => ({}) };
   const s = new Service({ store, host, makeDevice: () => dev, sim: true }); return { s, dev, store };
 };
+test('설정: 예전 기본 제목 글꼴만 새 글꼴로 바꾸고, 직접 고른 글꼴은 둔다', () => {
+  for (const [was, now] of [['wide', 'retro'], ['plain', 'plain'], ['내 글꼴', '내 글꼴']]) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loop-')); fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ v: 2, titleFont: was, appName: 'X' })); const s = new Store(dir); assert.equal(s.data.titleFont, now); assert.equal(s.data.appName, 'X'); s.save(); assert.equal(new Store(dir).data.v, 3); }
+});
 test('CRC는 문서의 저장 명령 검사값과 일치', () => assert.equal(P.crc16(P.COMMIT, 1, 9), 0x34c6));
 test('설정: 바꾸지 않으면 한 바이트도 안 변한다', async () => {
   const raw = await (await fresh()).readRaw(); const s = P.parseSettings(raw, 5);

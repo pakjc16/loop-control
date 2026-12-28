@@ -1,4 +1,4 @@
-# LOOP (비공식 QUADRO 제어판) 0.4.0
+# LOOP (비공식 QUADRO 제어판) 0.4.1
 
 비공식 프로그램입니다. 사용 중 생긴 문제는 책임지지 않습니다. 처음에는 펌프가 없는 팬 하나로만 저장해 보세요.
 
@@ -24,6 +24,9 @@ M75 커스텀 펌웨어(SMK 기반)가 들어 있는 키보드를 유선으로 �
 
 vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 하나만 쓰세요.
 
+## 글꼴
+제목과 큰 숫자는 스스로넷 설립체(establish Retrosans)로 보입니다. 꾸미기 > 제목 글꼴 > 글꼴 파일에서 가지고 있는 OTF, TTF, WOFF2 파일을 고르면 제목과 큰 숫자에 적용됩니다. 파일은 `%APPDATA%/LOOP`에만 복사됩니다.
+
 ## 업데이트
 새 버전이 나오면 LOOP 위쪽에 업데이트 버튼이 뜹니다. 누르면 받아서 설치하고 다시 켜집니다.
 
@@ -40,4 +43,4 @@ vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 �
 - `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면
 - `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.
 
-프로토콜 정보: OpenAqua 문서(Apache-2.0), Linux aquacomputer_d5next 문서. 센서: LibreHardwareMonitorLib 0.9.6 (MPL-2.0), PawnIO. 글꼴: Pretendard, Chakra Petch, 그리고 Black Han Sans와 Krona One을 고쳐 만든 Loop Wide, Loop Num (모두 OFL).
+프로토콜 정보: OpenAqua 문서(Apache-2.0), Linux aquacomputer_d5next 문서. 센서: LibreHardwareMonitorLib 0.9.6 (MPL-2.0), PawnIO. 글꼴: Pretendard, Chakra Petch, 그리고 Black Han Sans와 Krona One을 고쳐 만든 Loop Wide, Loop Num (모두 OFL). 제목 글꼴: 스스로넷 설립체(establish Retrosans), 원본 그대로 사용.

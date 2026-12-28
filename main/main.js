@@ -200,6 +200,16 @@ const api = {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
     return r.canceled ? null : keyboard.restore(JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')));
   },
+  /* 글꼴 파일은 이 PC의 LOOP 폴더로만 복사한다. 재배포를 막은 글꼴도 쓸 수 있게 앱에는 넣지 않는다 */
+  fontPick: async () => {
+    const r = await dialog.showOpenDialog(win, { title: '글꼴 파일 고르기', filters: [{ name: '글꼴', extensions: ['otf', 'ttf', 'woff2'] }], properties: ['openFile'] });
+    if (r.canceled) return false;
+    const src = r.filePaths[0], data = fs.readFileSync(src);
+    if (data.length > 30e6 || !['OTTO', 'true', 'wOF2', '\0\x01\0\0'].includes(data.subarray(0, 4).toString('latin1'))) throw new Error('쓸 수 있는 글꼴 파일이 아닙니다');
+    fs.writeFileSync(path.join(store.dir, 'title-font'), data);
+    store.set({ titleFont: 'file', fontFile: { name: str(path.parse(src).name, 60), at: Date.now() } }); pushConfig(); return true;
+  },
+  fontData: () => fs.readFileSync(path.join(store.dir, 'title-font')),
   openFolder: () => shell.openPath(store.dir),
   updateCheck: async () => { await updater.check(); return updater.state; },
   updateInstall: () => updater.install(),

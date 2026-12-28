@@ -3,8 +3,9 @@
 @font-face { font-family: Chakra; src: url(fonts/chakra-petch-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
 @font-face { font-family: Chakra; src: url(fonts/chakra-petch-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
 @font-face { font-family: LoopWide; src: url(fonts/LoopWide.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Retrosans; src: url(fonts/establish-Retrosans.otf) format('opentype'); font-weight: 100 900; }
 @font-face { font-family: LoopNum; src: url(fonts/LoopNum.woff2) format('woff2'); font-weight: 100 900; }
-:root { --title: LoopWide, Pretendard; --bignum: LoopNum, Pretendard; --accent: #3dff6e; --bg: #0a0c0b; --s1: #121513; --s2: #181c19; --s3: #212622; --line: #303731; --line2: #555b66; --text: #eceef1; --dim: #a4a9b2; }
+:root { --title: Retrosans, Pretendard; --bignum: Retrosans, LoopNum, Pretendard; --accent: #3dff6e; --bg: #0a0c0b; --s1: #121513; --s2: #181c19; --s3: #212622; --line: #303731; --line2: #555b66; --text: #eceef1; --dim: #a4a9b2; }
 :root[data-tone=neutral] { --bg: #0d0e10; --s1: #15171a; --s2: #1b1d21; --s3: #24272c; --line: #33373e; }
 :root[data-tone=blue] { --bg: #090c12; --s1: #10151e; --s2: #161c27; --s3: #1f2735; --line: #2d3748; }
 :root[data-tone=black] { --bg: #000; --s1: #0c0c0c; --s2: #121212; --s3: #1e1e1e; --line: #2e2e2e; }
@@ -24,6 +25,7 @@ h2 { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; }
 /* 넓은 제목 글꼴: 이름표, 제목, 메뉴, 주요 버튼에만. 설명은 Pretendard로 읽기 쉽게 */
 h1, h2, .wide, .tabs button, .modes button, .sens tr.hw button { font-family: var(--title); font-weight: 400; letter-spacing: 0; }
 :root[data-font=plain] :is(h1, h2) { font-weight: 800; } :root[data-font=plain] :is(.wide, .tabs button, .modes button, .sens tr.hw button) { font-weight: 700; }
+:root[data-font=own] .tabs button { font-size: 15px; } :root[data-font=own] h2 { font-size: 21px; }
 h1 { font-size: 28px; } h2 { font-size: 19px; } .btn.main { font-weight: 750; } .seg button { font-weight: 650; }
 
 /* 틀 */
