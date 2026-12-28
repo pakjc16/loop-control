@@ -1,5 +1,6 @@
 /* 독거미 M75 키보드 화면: 키 배열, 조명, 앱 연동, 매크로 */
 import { html, useState, useEffect, useRef } from './vendor/preact.js';
+import { Effects, NAMES } from './m75fx.js';
 import { clone, uid, Seg, Slide, Check, Text, Num, SensorPick, fmt } from './ui.js';
 
 /* 자리: [행, 열, x, y, 너비]. 줄 번호는 펌웨어의 행·열 */
@@ -42,51 +43,28 @@ const CATS = [
   ['매크로', seq(0, 15).map((i) => 0x7700 + i)]
 ];
 
-/* ---------- 조명 미리보기. 오로라와 글로우는 펌웨어 계산식 그대로, 나머지는 모양을 흉내 낸 것 ---------- */
-const tri = (v) => { const x = ((v % 256) + 256) % 256; return x < 128 ? x * 2 : (255 - x) * 2; };
-const hue = (h) => [5, 3, 1].map((n) => { const k = (n + ((((h % 1) + 1) % 1) * 6)) % 6; return 255 * (1 - Math.max(0, Math.min(k, 4 - k, 1))); });
+/* ---------- 조명 ---------- */
+const EFFECTS = [['aurora', '오로라'], ['still', '단색'], ['glow', '글로우'], ['hwave', '가로 물결'], ['vwave', '세로 물결'], ['radial', '퍼지는 원'], ['shimmer', '반짝임'], ['solid', '색 순환'], ['rain', '비'], ['twinkle', '별'], ['reactive', '누른 키만'], ['ripple', '물결 고리'], ['lake', '호수'], ['gaming', '게임 키'], ['off', '끄기']];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const mul = (c, k) => c.map((v) => v * k);
-const noise = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
-const EFFECTS = [['aurora', '오로라'], ['still', '단색'], ['glow', '글로우'], ['hwave', '가로 물결'], ['vwave', '세로 물결'], ['radial', '퍼지는 원'], ['shimmer', '반짝임'], ['solid', '색 순환'], ['rain', '비'], ['twinkle', '별'], ['reactive', '누른 키'], ['ripple', '물결 고리'], ['lake', '호수'], ['gaming', '게임 키'], ['off', '끄기']];
-const WASD = new Set(['0,0', '2,2', '3,1', '3,2', '3,3', '4,13', '5,12', '5,13', '5,14']);
-function preview(l, r, c, t) {
-  const sp = [0.5, 1, 1.5, 2.2, 3.4][l.speed] || 1, T = t / 1000 * sp, auto = l.auto, base = rgb(l.color), pick = (h) => (auto ? hue(h) : base), hit = Math.floor(t / 900);
-  const near = () => { const hr = Math.floor(noise(hit, 1) * 6), hc = Math.floor(noise(hit, 2) * 15), d = Math.hypot(r - hr, c - hc), age = (t % 900) / 900; return { d, age }; };
-  switch (l.fx) {
-    case 'aurora': { const p = T * 24, a = tri(c * 9 + r * 14 + p), b = tri(c * 5 - r * 20 - p), m = (a + b) / 2, k = (85 + (b * 170) / 256) / 255; return mul(auto ? [m * 0.47, 190 - m * 0.63, 110 + m * 0.43] : base, k); }
-    case 'still': return auto ? [255, 150, 70] : base;
-    case 'glow': { const { d, age } = near(), k = Math.max(0, (d < 0.6 ? 1 : d < 1.1 ? 0.47 : 0) * (1 - age)), b = auto ? [255, 150, 70] : base; return b.map((v) => (v + (255 - v) * k) * (0.14 + 0.86 * k)); }
-    case 'hwave': return auto ? hue(c / 15 - T * 0.25) : mul(base, 0.15 + 0.85 * tri(c * 17 - T * 64) / 255);
-    case 'vwave': return auto ? hue(r / 6 - T * 0.25) : mul(base, 0.15 + 0.85 * tri(r * 42 - T * 64) / 255);
-    case 'radial': { const d = Math.hypot(c - 7, (r - 2.5) * 1.6); return auto ? hue(d / 14 - T * 0.25) : mul(base, 0.15 + 0.85 * tri(d * 18 - T * 64) / 255); }
-    case 'shimmer': return mul(pick(noise(r, c)), 0.1 + 0.9 * tri(noise(c, r) * 255 + T * 90) / 255);
-    case 'solid': return pick(T * 0.08);
-    case 'rain': { const y = (T * 6 + noise(c, 3) * 14) % 14, d = y - r; return mul(pick(noise(c, 7)), d >= 0 && d < 3 ? 1 - d / 3 : 0); }
-    case 'twinkle': return mul(pick(noise(r + Math.floor(T * 1.2 + noise(r, c) * 5), c)), Math.max(0, 1 - ((T * 1.2 + noise(r, c) * 5) % 1) * 1.6) * (noise(Math.floor(T * 1.2 + noise(r, c) * 5), r * 15 + c) > 0.6 ? 1 : 0));
-    case 'reactive': { const { d, age } = near(); return mul(pick(noise(hit, 4)), d < 0.6 ? 1 - age : 0); }
-    case 'ripple': case 'lake': { const { d, age } = near(), e = Math.abs(d - age * 9); return mul(pick(noise(hit, 4)), e < 1.2 ? (1 - e / 1.2) * (1 - age * 0.6) : 0); }
-    case 'gaming': return WASD.has(r + ',' + c) ? pick(T * 0.08) : [0, 0, 0];
-    default: return [0, 0, 0];
-  }
-}
+const ONPRESS = ['reactive', 'glow', 'lake'];
 const BAR = [3, 4, 6, 7, 10];
 
 /* 키보드 그림. light가 있으면 조명 색으로 칠한다 */
-function Board({ keys, defaults, layer = 0, sel, onPick, light, paint }) {
+function Board({ keys, defaults, layer = 0, sel, onPick, light }) {
   const svg = useRef(), U = 60, G = 5;
   useEffect(() => {
-    if (!light && !paint) return undefined;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let raf, last = 0;
-    const draw = (t) => {
-      const k = light ? 0.35 + 0.65 * (light.level / 9) : 1, col = (r, c) => { const v = paint ? paint(r, c, t) : preview(light, r, c, t).map((x) => x * (light.level ? k : 0)); return `rgb(${v.map((x) => Math.round(Math.max(20, Math.min(255, x)))).join()})`; };
-      svg.current.querySelectorAll('[data-rc]').forEach((e) => { const [r, c] = e.dataset.rc.split(',').map(Number); e.style.fill = col(r, c); });
-    };
-    const step = (t) => { if (t - last > 50) { last = t; draw(t); } raf = requestAnimationFrame(step); };
-    if (calm) draw(4000); else raf = requestAnimationFrame(step);
+    if (!light) return undefined;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fx = new Effects(NAMES.includes(light.fx) ? light.fx : 'off', { auto: light.auto, color: rgb(light.color), speed: light.speed, seed: 1 + Math.floor(Math.random() * 254) });
+    const k = light.level ? 0.35 + 0.65 * (light.level / 9) : 0, cells = [...svg.current.querySelectorAll('[data-rc]')].map((e) => { const [r, c] = e.dataset.rc.split(',').map(Number); return [e, (c * 6 + r) * 3]; });
+    let raf, last = performance.now(), n = 0;
+    const step = () => { if (ONPRESS.includes(light.fx) && n % 24 === 0) { const p = POS[Math.floor(Math.random() * POS.length)]; fx.press(p.c, p.r); } n++; return fx.frame(); };
+    const show = (o) => cells.forEach(([e, i]) => { e.style.fill = `rgb(${[0, 1, 2].map((q) => Math.max(20, Math.round(o[i + q] * k))).join()})`; });
+    if (calm) { let o; for (let i = 0; i < 12; i++) o = step(); show(o); return undefined; }
+    const loop = (t) => { let o = null; if (t - last > 400) last = t - 38; while (t - last >= 38) { o = step(); last += 38; } if (o) show(o); raf = requestAnimationFrame(loop); };
+    show(step()); raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [light && JSON.stringify(light), paint]);
-  const lit = light || paint;
+  }, [light && JSON.stringify(light)]);
+  const lit = light;
   return html`<svg ref=${svg} class=${'kbd' + (lit ? ' lit' : '')} viewBox=${`0 0 ${16.15 * U + 24} ${6.25 * U + 24}`} role="group" aria-label="M75 키보드"><rect class="case" width=${16.15 * U + 24} height=${6.25 * U + 24} rx="16"/>
     ${BAR.map((c, i) => html`<rect data-rc=${lit ? `5,${c}` : undefined} class="lbar" x=${12 + 1.45 * U} y=${12 + 6 + i * 9.5} width="12" height="7.5" rx="1"/>`)}
     ${POS.map((k) => {
@@ -127,6 +105,7 @@ function Lights({ kb, run }) {
     <div class="two" style="margin-top:22px"><section class="card col" style="gap:18px"><h2>효과</h2><div class="funcs">${EFFECTS.map(([id, t]) => html`<button class="chipbtn" key=${id} aria-pressed=${d.fx === id} onClick=${() => up({ fx: id })}>${t}</button>`)}</div>
       ${HAS_COLOR(d.fx) && html`<div class="row wrap"><${Seg} label="색" value=${d.auto} items=${[[true, d.fx === 'aurora' ? '청록과 보라' : ['still', 'glow'].includes(d.fx) ? '따뜻한 흰색' : '무지개'], [false, '직접 고르기']]} onPick=${(v) => up({ auto: v })}/>${!d.auto && html`<input type="color" aria-label="조명 색" value=${d.color} onInput=${(e) => up({ color: e.target.value })}/>`}</div>
       <${Slide} label="밝기" unit="단계" max=${9} value=${d.level} onSet=${(v) => up({ level: v })}/>${d.fx !== 'still' && html`<${Slide} label="속도" unit="단계" min=${1} max=${5} value=${d.speed + 1} onSet=${(v) => up({ speed: v - 1 })}/>`}`}
+      ${d.fx === 'reactive' && html`<p class="sm dim">키를 누를 때만 그 키가 켜집니다. 미리보기는 누르는 모습을 흉내 냅니다.</p>`}${d.fx === 'lake' && html`<p class="sm dim">누른 키에서 고리가 퍼집니다. 가만히 두면 가끔 물방울이 떨어집니다.</p>`}
       <p class="sm dim">키보드 안에 저장되어 LOOP를 꺼도 유지됩니다. 라이트바도 같은 효과를 따라갑니다.</p></section>
     <section class="card col" style="gap:18px"><h2>표시와 절전</h2><${Check} label="배터리가 부족하면 라이트바를 빨갛게" value=${bit(8)} onSet=${(v) => opt(8, v)}/><${Check} label="Caps Lock이 켜지면 Caps 키를 흰색으로" value=${bit(16)} onSet=${(v) => opt(16, v)}/>
       <label class="f">무선에서 조명 끄기<select value=${two(6)} onChange=${(e) => setTwo(6, Number(e.target.value))}>${['끄지 않음', '30초 뒤', '1분 뒤', '5분 뒤'].map((t, i) => html`<option value=${i}>${t}</option>`)}</select></label>
