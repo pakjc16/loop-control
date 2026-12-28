@@ -1,7 +1,7 @@
 {
   "name": "loop-control",
   "productName": "LOOP",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Aquacomputer QUADRO 제어판 (비공식)",
   "main": "main/main.js",
   "author": "pakjc16",

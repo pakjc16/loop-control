@@ -28,7 +28,8 @@ function App() {
     window.loop.on('tick', (x) => { feed(x.readings); setSnap(x); }); window.loop.on('update', (u) => setUp({ ...u })); window.loop.on('config', setCfg); window.loop.on('settings', takeDev);
     window.loop.on('toast', (t) => toast(t.title + ': ' + t.body, /실패|확인|알림/.test(t.title)));
   }, []);
-  useEffect(() => { if (cfg) document.documentElement.style.setProperty('--accent', cfg.accent); if (cfg) Object.assign(document.documentElement.dataset, { tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow]);
+  useEffect(() => { if (cfg) document.documentElement.style.setProperty('--accent', cfg.accent); if (cfg) { const own = !['wide', 'plain'].includes(cfg.titleFont), d = document.documentElement.style; d.setProperty('--title', own ? `"${cfg.titleFont}", Pretendard` : cfg.titleFont === 'wide' ? 'LoopWide, Pretendard' : 'Pretendard'); d.setProperty('--bignum', own ? `"${cfg.titleFont}", LoopNum, Pretendard` : cfg.titleFont === 'wide' ? 'LoopNum, Pretendard' : 'Chakra, Pretendard'); }
+    if (cfg) Object.assign(document.documentElement.dataset, { font: cfg.titleFont === 'plain' ? 'plain' : 'wide', tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow, cfg && cfg.titleFont]);
   if (!cfg || !snap) return null;
 
   const run = async (name, arg, ok) => { try { const r = await call(name, arg); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); return undefined; } };
@@ -91,7 +92,7 @@ function Home({ cfg, snap, draft, setSel, setTab, set, run }) {
     <section class="rotors" style=${`--n:${cfg.fanOff.filter((x) => !x).length || 1}`}>${[0, 1, 2, 3].map((i) => { if (cfg.fanOff[i]) return null; const f = st && st.fans[i], d = draft && draft.fans[i], t = d && srcValue(snap, d.source), blind = cfg.pumps[i] && f && f.rpm < 30;
       const how = !d ? '' : d.mode === 'fixed' ? `고정 ${Math.round(d.power)}%` : d.mode === 'follow' ? `${cfg.fanNames[d.follow]} 따라가기` : t == null ? '온도 신호 없음' : `${srcName(cfg, d.source)} ${t.toFixed(0)}°`;
       return html`<button key=${i} onClick=${() => { setSel(i); setTab('cool'); }}><div class="spin"><${FanIcon} size="100%" label rpm=${f ? f.rpm : 0} out=${f ? f.out : 0} kind=${cfg.fanKinds[i] === 'fan' && cfg.pumps[i] ? 'pump' : cfg.fanKinds[i]} color=${cfg.fanColors[i]}/></div>
-        <span class="who"><span class="b">${cfg.fanNames[i]}</span><span class="num">${f ? Math.round(f.out) : '–'}%</span></span><span class=${'how' + (d && d.mode !== 'fixed' && d.mode !== 'follow' && t == null ? ' warn' : '')}>${blind ? 'RPM 신호 없음, ' : ''}${how}</span></button>`; })}</section></div>`;
+        <span class="who"><span class="wide">${cfg.fanNames[i]}</span><span class="num">${f ? Math.round(f.out) : '–'}%</span></span><span class=${'how' + (d && d.mode !== 'fixed' && d.mode !== 'follow' && t == null ? ' warn' : '')}>${blind ? 'RPM 신호 없음, ' : ''}${how}</span></button>`; })}</section></div>`;
 }
 
 const direct = (m) => m.slot && m.inputs.length === 1 && ['max', 'min', 'avg'].includes(m.fn) && !m.offset;
@@ -140,7 +141,7 @@ function Cooling({ setDraft, cfg, snap, draft, setFan, set, sel, setSel, dev, ru
   const f = draft.fans[sel], up = (fn) => setFan(sel, (x) => { fn(x); return x; }), pump = cfg.pumps[sel], live = snap.status && snap.status.fans[sel];
   const now = srcValue(snap, f.source);
   const [view, setView] = useState('run');
-  return html`<div class="picks" role="group" aria-label="팬 선택">${draft.fans.map((x, i) => !cfg.fanOff[i] && html`<button class="pick" aria-pressed=${sel === i} onClick=${() => setSel(i)}><${FanIcon} size="54" rpm=${snap.status ? snap.status.fans[i].rpm : 0} out=${snap.status ? snap.status.fans[i].out : 0} kind=${cfg.fanKinds[i]} color=${cfg.fanColors[i]}/><span class="grow"><span class="b">${cfg.fanNames[i]}</span><span class="sm dim" style="display:block">${dev && !same(x, dev.fans[i]) ? '저장 안 됨' : snap.status && snap.status.fans[i].rpm > 30 ? snap.status.fans[i].rpm + ' RPM' : 'RPM 신호 없음'}</span></span><span class="num">${snap.status ? Math.round(snap.status.fans[i].out) : '–'}%</span></button>`)}</div>
+  return html`<div class="picks" role="group" aria-label="팬 선택">${draft.fans.map((x, i) => !cfg.fanOff[i] && html`<button class="pick" aria-pressed=${sel === i} onClick=${() => setSel(i)}><${FanIcon} size="54" rpm=${snap.status ? snap.status.fans[i].rpm : 0} out=${snap.status ? snap.status.fans[i].out : 0} kind=${cfg.fanKinds[i]} color=${cfg.fanColors[i]}/><span class="grow"><span class="wide">${cfg.fanNames[i]}</span><span class="sm dim" style="display:block">${dev && !same(x, dev.fans[i]) ? '저장 안 됨' : snap.status && snap.status.fans[i].rpm > 30 ? snap.status.fans[i].rpm + ' RPM' : 'RPM 신호 없음'}</span></span><span class="num">${snap.status ? Math.round(snap.status.fans[i].out) : '–'}%</span></button>`)}</div>
     <div class="row" style="margin:18px 0 14px"><${Seg} label="냉각 화면" value=${view} items=${[['run', '평소'], ['boot', '부팅할 때']]} onPick=${setView}/></div>
     ${view === 'boot' ? html`<${Boot} ...${{ dev, toast, cfg, snap, draft, setFan, setDraft, sel, setSel }}/>` : html`<div class="cool">
     <section class="stage col" style="gap:18px"><div class="row wrap"><${Text} label="팬 이름" value=${cfg.fanNames[sel]} width=${150} onSet=${(v) => v && set({ fanNames: cfg.fanNames.map((n, i) => (i === sel ? v.slice(0, 16) : n)) })}/>
@@ -336,6 +337,8 @@ function Look({ cfg, snap, set, setTab }) {
       <${Check} label="네온 빛 번짐" value=${cfg.glow} onSet=${(v) => set({ glow: v })}/></section>
     <section class="card col" style="gap:20px"><h2>화면</h2>
       <div class="row"><span class="b grow">왼쪽 위 이름</span><${Text} label="프로그램 이름" value=${cfg.appName} width=${170} onSet=${(v) => set({ appName: v })}/></div>
+      <div class="row wrap"><span class="b grow">제목 글꼴</span><${Seg} label="제목 글꼴" value=${['wide', 'plain'].includes(cfg.titleFont) ? cfg.titleFont : 'own'} items=${[['wide', '넓게'], ['plain', '기본'], ['own', '내 PC 글꼴']]} onPick=${(v) => set({ titleFont: v === 'own' ? 'DS스테레오 Mild' : v })}/></div>
+      ${!['wide', 'plain'].includes(cfg.titleFont) && html`<div class="f"><div class="row"><span class="grow">Windows에 설치된 글꼴 이름</span><${Text} label="글꼴 이름" value=${cfg.titleFont} width=${220} onSet=${(v) => v && set({ titleFont: v })}/></div><span class="sm dim">설정 > 개인 설정 > 글꼴에 나오는 이름 그대로 적으세요. 없는 이름이면 기본 글꼴로 보입니다.</span></div>`}
       <div class="row"><span class="b grow">글자와 화면 크기</span><${Seg} label="크기" value=${cfg.scale} items=${[[0.9, '작게'], [1, '보통'], [1.1, '크게'], [1.25, '더 크게']]} onPick=${(v) => set({ scale: v })}/></div>
       <label class="row"><span class="b grow">열 때 첫 화면</span><select value=${cfg.startTab} onChange=${(e) => set({ startTab: e.target.value })}>${TABS.map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select></label></section></div>
     <section class="card col" style="margin-top:20px"><div class="row"><h2 class="grow">장치 화면 타일</h2>${cfg.tiles.length > 0 && html`<button class="btn quiet" onClick=${() => set({ tiles: [] })}>기본값으로</button>`}</div>

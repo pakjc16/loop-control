@@ -100,7 +100,7 @@ const api = {
   init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state }),
   save: (p) => service.prepare(p.fans).then(() => service.write({ fans: p.fans, offsets: p.offsets, flowPulses: p.flowPulses, light: p.light }, 'save')).then((r) => { if (p.fans && !r.same) { store.set({ activeProfile: null }); pushConfig(); } return r; }),
   config: (patch) => {
-    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames'];
+    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont'];
     const p = Object.fromEntries(Object.entries(patch).filter(([k]) => allow.includes(k)));
     if (p.lhmUrl && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(p.lhmUrl)) throw new Error('이 PC의 주소(127.0.0.1)만 쓸 수 있습니다');
     if (p.accent && !/^#[0-9a-f]{6}$/i.test(p.accent)) throw new Error('색상 형식이 다릅니다');
@@ -109,6 +109,7 @@ const api = {
     if (p.fanKinds && !p.fanKinds.every((k) => ['fan', 'rad', 'pump'].includes(k))) throw new Error('알 수 없는 아이콘입니다');
     if (p.fanOff) p.fanOff = p.fanOff.map((v, i) => !!v && !(p.pumps || store.data.pumps)[i]); // 펌프는 숨길 수 없다
     if (p.pumps) p.fanOff = (p.fanOff || store.data.fanOff).map((v, i) => v && !p.pumps[i]);
+    if (p.titleFont != null && !/^[\p{L}\p{N} _.()-]{1,50}$/u.test(p.titleFont)) throw new Error('글꼴 이름에 쓸 수 없는 글자가 있습니다');
     if (p.appName != null) p.appName = str(p.appName, 14).trim() || 'LOOP';
     if (p.scale != null) p.scale = Math.min(1.3, Math.max(0.8, Number(p.scale) || 1));
     if (p.mixers) {

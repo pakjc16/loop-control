@@ -70,7 +70,7 @@ export function FanIcon({ rpm = 0, out = 0, size = 124, kind = 'fan', color, lab
     <g ref=${g}>${kind === 'pump' ? [0, 1, 2, 3, 4, 5].map((k) => html`<path d="M100 62Q130 50 124 22" fill="none" stroke=${on ? '#69736c' : '#3e4540'} stroke-width="11" stroke-linecap="round" transform=${`rotate(${k * 60} 100 100)`}/>`)
       : range7.map((k) => html`<path d=${FAN_BLADE} fill=${on ? (k ? '#59635d' : '#7b8780') : '#3e4540'} transform=${`rotate(${k * 40} 100 100)`}/>`)}</g>
     <circle cx="100" cy="100" r=${label ? 45 : 30} fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>
-    ${label ? html`<text x="100" y="108" text-anchor="middle" fill="#fff" font-family="Chakra" font-weight="600" font-size="31">${on ? rpm : '–'}</text><text x="100" y="125" text-anchor="middle" fill="var(--dim)" font-family="Chakra" font-weight="500" font-size="13">RPM</text>` : html`<circle cx="100" cy="100" r="9" fill=${on ? c : '#555b66'}/>`}</svg>`;
+    ${label ? html`<text x="100" y="108" text-anchor="middle" fill="#fff" style="font-family:var(--bignum)" font-size=${rpm > 999 ? 22 : 26} letter-spacing="-0.8">${on ? rpm : '–'}</text><text x="100" y="125" text-anchor="middle" fill="var(--dim)" font-family="Chakra" font-weight="500" font-size="13">RPM</text>` : html`<circle cx="100" cy="100" r="9" fill=${on ? c : '#555b66'}/>`}</svg>`;
 }
 
 /* 검색과 현재 값이 보이는 고르기 창. groups: [{name, items: [{id, name, right}]}] */
