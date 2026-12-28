@@ -1,4 +1,4 @@
-# LOOP (비공식 QUADRO 제어판) 0.3.2
+# LOOP (비공식 QUADRO 제어판) 0.4.0
 
 비공식 프로그램입니다. 사용 중 생긴 문제는 책임지지 않습니다. 처음에는 펌프가 없는 팬 하나로만 저장해 보세요.
 
@@ -14,6 +14,16 @@
 
 문제가 생기면 설정 > 설정 백업의 맨 아래 항목으로 되돌리거나 aquasuite에서 다시 저장하세요.
 
+## 키보드 (독거미 M75)
+M75 커스텀 펌웨어(SMK 기반)가 들어 있는 키보드를 유선으로 연결하면 키보드 탭에서 설정합니다. 순정 펌웨어는 지원하지 않습니다.
+
+- 키 배열: 그림에서 키를 누르고 새 기능을 고르면 바로 키보드 안에 저장됩니다.
+- 조명: 효과, 색, 밝기, 속도, 절전 시간.
+- 앱 연동: 게임이 켜지면 조명을 바꾸고 끄면 원래대로 돌립니다. PC 온도나 LOOP 알림에도 맞출 수 있습니다. LOOP가 켜져 있을 때만 됩니다.
+- 매크로: 바꾸기 전에 Esc와 Enter를 5초 동안 같이 눌러 잠금을 풉니다.
+
+vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 하나만 쓰세요.
+
 ## 업데이트
 새 버전이 나오면 LOOP 위쪽에 업데이트 버튼이 뜹니다. 누르면 받아서 설치하고 다시 켜집니다.
 
@@ -27,6 +37,7 @@
     npm run dist    # Windows 설치 파일 (Windows에서 실행)
 
 - `main/protocol.js` 바이트 해석과 기록 / `main/device.js` USB / `main/service.js` 전송, 저장, 알림, 자동 전환
+- `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면
 - `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.
 
 프로토콜 정보: OpenAqua 문서(Apache-2.0), Linux aquacomputer_d5next 문서. 센서: LibreHardwareMonitorLib 0.9.6 (MPL-2.0), PawnIO. 글꼴: Pretendard, Chakra Petch, 그리고 Black Han Sans와 Krona One을 고쳐 만든 Loop Wide, Loop Num (모두 OFL).

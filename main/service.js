@@ -25,7 +25,7 @@ class Service extends EventEmitter {
     Object.assign(this, { store, host, makeDevice, sim });
     this.device = null; this.settings = null; this.raw = null; this.readings = {}; this.lock = Promise.resolve();
     this.smooth = {}; this.alarmState = {}; this.hist = { n: 0, ln: 0, t: new Float64Array(3600), lt: new Float64Array(8640), s: new Map() }; this.tickNo = 0; this.lastOpen = 0; this.lastFlash = 0;
-    this.feedError = null; this.connError = null; this.vendor = false; this.calibrating = false; this.autoTarget = undefined; this.bucket = {};
+    this.procs = []; this.feedError = null; this.connError = null; this.vendor = false; this.calibrating = false; this.autoTarget = undefined; this.bucket = {};
   }
   get cfg() { return this.store.data; }
   get softBase() { return this.sim ? this.device && this.device.softBase : this.cfg.softBase; }
@@ -161,6 +161,7 @@ class Service extends EventEmitter {
   async checkProcesses() {
     const list = await processes();
     if (!list) return;
+    this.procs = list;
     this.vendor = !this.sim && list.some((p) => /^(aquasuite|aquacomputerservice)/.test(p));
     if (!this.cfg.autoOn) { this.autoTarget = undefined; return; }
     const rule = this.cfg.autoRules.find((r) => r.exe && list.includes(r.exe.toLowerCase()));

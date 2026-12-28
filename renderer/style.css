@@ -119,6 +119,21 @@ input[type=color] { width: 44px; height: 36px; padding: 2px; background: var(--s
 .sens .nm { width: 100%; min-height: 28px; padding: 0 6px; margin-left: 10px; background: none; border: 1px solid transparent; border-radius: 6px; text-overflow: ellipsis; } .sens .nm:hover { border-color: var(--line2); } .sens .nm:focus { background: var(--bg); }
 .pin { width: 30px; height: 28px; background: none; border: 0; color: #69717e; cursor: pointer; border-radius: 6px; font-size: 17px; line-height: 1; } .pin:hover { background: #ffffff14; color: #fff; } .pin[aria-pressed=true] { color: var(--accent); }
 
+/* 키보드 */
+.kbd { display: block; width: 100%; max-width: 1180px; max-height: 52vh; margin: 0 auto; }
+.kbd .case { fill: var(--s1); } .kbd .lbar { fill: var(--accent); } .kbd rect { transition: none; }
+.cap { cursor: pointer; } .cap rect { fill: var(--s3); } .cap text { fill: var(--text); text-anchor: middle; font-weight: 650; pointer-events: none; }
+.cap:hover rect { fill: color-mix(in srgb, var(--s3) 80%, #fff); } .cap.under text { fill: #7d877f; font-weight: 400; } .cap.under rect { fill: var(--s2); }
+.cap circle { fill: var(--accent); } .cap[aria-pressed=true] rect { fill: var(--accent); } .cap[aria-pressed=true] text { fill: #071009; } .cap[aria-pressed=true] circle { fill: #071009; }
+.cap:focus-visible { outline: none; } .cap:focus-visible rect { stroke: #fff; stroke-width: 3; }
+.keypick { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); } .keypick > .row { width: 100%; }
+.funcs { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipbtn { min-width: 44px; min-height: 40px; padding: 0 12px; background: var(--s3); border: 0; border-radius: 8px; font-weight: 600; cursor: pointer; } .chipbtn:hover { background: color-mix(in srgb, var(--s3) 85%, #fff); } .chipbtn[aria-pressed=true] { background: var(--accent); color: #071009; }
+.macro { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px 40px; align-items: start; }
+.slot { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 14px; background: none; border: 0; border-radius: 8px; text-align: left; font-weight: 600; cursor: pointer; } .slot:hover { background: var(--s2); } .slot[aria-pressed=true] { background: var(--s3); }
+.meter { height: 10px; margin: 12px 0; border-radius: 5px; background: var(--bg); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--accent); transition: width 0.1s; }
+@media (max-width: 900px) { .macro { grid-template-columns: minmax(0, 1fr); } }
+
 .toasts { position: fixed; right: 24px; bottom: 84px; display: flex; flex-direction: column; gap: 8px; z-index: 30; pointer-events: none; }
 .toast { background: #2e3530; padding: 12px 18px; border-radius: 10px; max-width: 420px; } .toast.bad { background: #5a211c; }
 .shade { position: fixed; inset: 0; background: rgb(0 0 0 / 0.72); display: grid; place-items: center; z-index: 15; }
