@@ -9,7 +9,7 @@ const DEFAULTS = {
   alarms: [], widgets: [], lights: [], tiles: [],
   lhmUrl: 'http://127.0.0.1:8085/data.json', lhmPath: '', startHidden: true, logCsv: false,
   fanKinds: ['fan', 'fan', 'fan', 'fan'], fanColors: [null, null, null, null], fanOff: [false, false, false, false],
-  appName: 'LOOP', tone: 'green', scale: 1, glow: true, startTab: 'home', titleFont: 'wide', sensorNames: {}, kb: { on: false, rules: [], idle: null, alarm: true }, pumpSeen: [false, false, false, false], accent: '#3dff6e'
+  appName: 'LOOP', tone: 'green', scale: 1, glow: true, startTab: 'home', titleFont: 'wide', fontFile: null, sensorNames: {}, kb: { on: false, rules: [], idle: null, alarm: true }, pumpSeen: [false, false, false, false], accent: '#3dff6e'
 };
 class Store {
   constructor(dir) { this.dir = dir; this.file = path.join(dir, 'config.json'); fs.mkdirSync(path.join(dir, 'backups'), { recursive: true }); this.load(); }

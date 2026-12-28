@@ -29,8 +29,9 @@ function App() {
     window.loop.on('tick', (x) => { feed(x.readings); setSnap(x); }); window.loop.on('update', (u) => setUp({ ...u })); window.loop.on('config', setCfg); window.loop.on('kb', setKb); window.loop.on('settings', takeDev);
     window.loop.on('toast', (t) => toast(t.title + ': ' + t.body, /실패|확인|알림/.test(t.title)));
   }, []);
-  useEffect(() => { if (cfg) document.documentElement.style.setProperty('--accent', cfg.accent); if (cfg) { const own = !['wide', 'plain'].includes(cfg.titleFont), d = document.documentElement.style; d.setProperty('--title', own ? `"${cfg.titleFont}", Pretendard` : cfg.titleFont === 'wide' ? 'LoopWide, Pretendard' : 'Pretendard'); d.setProperty('--bignum', own ? `"${cfg.titleFont}", LoopNum, Pretendard` : cfg.titleFont === 'wide' ? 'LoopNum, Pretendard' : 'Chakra, Pretendard'); }
-    if (cfg) Object.assign(document.documentElement.dataset, { font: cfg.titleFont === 'plain' ? 'plain' : 'wide', tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow, cfg && cfg.titleFont]);
+  useEffect(() => { if (cfg) document.documentElement.style.setProperty('--accent', cfg.accent); if (cfg) { const own = !['wide', 'plain'].includes(cfg.titleFont), font = cfg.titleFont === 'file' ? 'LoopUser' + (cfg.fontFile ? cfg.fontFile.at : '') : cfg.titleFont, d = document.documentElement.style; d.setProperty('--title', own ? `"${font}", Pretendard` : cfg.titleFont === 'wide' ? 'LoopWide, Pretendard' : 'Pretendard'); d.setProperty('--bignum', own ? `"${font}", LoopNum, Pretendard` : cfg.titleFont === 'wide' ? 'LoopNum, Pretendard' : 'Chakra, Pretendard'); }
+    if (cfg) Object.assign(document.documentElement.dataset, { font: ['plain', 'wide'].includes(cfg.titleFont) ? cfg.titleFont : 'own', tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow, cfg && cfg.titleFont, cfg && cfg.fontFile && cfg.fontFile.at]);
+  useEffect(() => { if (cfg && cfg.titleFont === 'file' && cfg.fontFile) call('fontData').then((b) => new FontFace('LoopUser' + cfg.fontFile.at, b).load()).then((f) => document.fonts.add(f)).catch(() => toast('글꼴 파일을 읽지 못해 기본 글꼴로 보여줍니다', true)); }, [cfg && cfg.titleFont, cfg && cfg.fontFile && cfg.fontFile.at]);
   if (!cfg || !snap) return null;
 
   const run = async (name, arg, ok) => { try { const r = await call(name, arg); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); return undefined; } };
@@ -322,7 +323,7 @@ const TONES = [['green', '그린 블랙'], ['neutral', '그래파이트'], ['blu
 const KINDS = [['fan', '팬'], ['rad', '라디에이터 팬'], ['pump', '펌프']];
 /* 색상 창을 끄는 동안 매번 저장하지 않고 고른 뒤 한 번만 저장한다 */
 const Color = ({ value, onSet, label }) => { const ref = useRef(); useEffect(() => { const el = ref.current, f = () => onSet(el.value); el.addEventListener('change', f); return () => el.removeEventListener('change', f); }); return html`<input type="color" ref=${ref} aria-label=${label} title=${label} value=${value}/>`; };
-function Look({ cfg, snap, set, setTab }) {
+function Look({ cfg, snap, set, run, setTab }) {
   const put = (k, i, v) => set({ [k]: cfg[k].map((x, n) => (n === i ? v : x)) }), st = snap.status, R = snap.readings;
   const shift = (i, d) => { const t = [...cfg.tiles]; [t[i], t[i + d]] = [t[i + d], t[i]]; set({ tiles: t }); };
   return html`<div class="head"><div><h1>꾸미기</h1><p class="dim">바꾸면 바로 적용됩니다. 팬 속도에는 영향이 없습니다.</p></div></div>
@@ -338,8 +339,9 @@ function Look({ cfg, snap, set, setTab }) {
       <${Check} label="네온 빛 번짐" value=${cfg.glow} onSet=${(v) => set({ glow: v })}/></section>
     <section class="card col" style="gap:20px"><h2>화면</h2>
       <div class="row"><span class="b grow">왼쪽 위 이름</span><${Text} label="프로그램 이름" value=${cfg.appName} width=${170} onSet=${(v) => set({ appName: v })}/></div>
-      <div class="row wrap"><span class="b grow">제목 글꼴</span><${Seg} label="제목 글꼴" value=${['wide', 'plain'].includes(cfg.titleFont) ? cfg.titleFont : 'own'} items=${[['wide', '넓게'], ['plain', '기본'], ['own', '내 PC 글꼴']]} onPick=${(v) => set({ titleFont: v === 'own' ? 'DS스테레오 Mild' : v })}/></div>
-      ${!['wide', 'plain'].includes(cfg.titleFont) && html`<div class="f"><div class="row"><span class="grow">Windows에 설치된 글꼴 이름</span><${Text} label="글꼴 이름" value=${cfg.titleFont} width=${220} onSet=${(v) => v && set({ titleFont: v })}/></div><span class="sm dim">설정 > 개인 설정 > 글꼴에 나오는 이름 그대로 적으세요. 없는 이름이면 기본 글꼴로 보입니다.</span></div>`}
+      <div class="row wrap"><span class="b grow">제목 글꼴</span><${Seg} label="제목 글꼴" value=${['wide', 'plain', 'file'].includes(cfg.titleFont) ? cfg.titleFont : 'own'} items=${[['wide', '넓게'], ['plain', '기본'], ['file', '글꼴 파일'], ['own', '설치된 글꼴']]} onPick=${(v) => (v === 'file' && !cfg.fontFile ? run('fontPick') : set({ titleFont: v === 'own' ? 'DS스테레오 Mild' : v }))}/></div>
+      ${cfg.titleFont === 'file' && html`<div class="row"><span class="grow">${cfg.fontFile ? cfg.fontFile.name : '고른 파일 없음'}</span><button class="btn" onClick=${() => run('fontPick')}>다른 파일 고르기</button></div>`}
+      ${!['wide', 'plain', 'file'].includes(cfg.titleFont) && html`<div class="f"><div class="row"><span class="grow">Windows에 설치된 글꼴 이름</span><${Text} label="글꼴 이름" value=${cfg.titleFont} width=${220} onSet=${(v) => v && set({ titleFont: v })}/></div><span class="sm dim">설정 > 개인 설정 > 글꼴에 나오는 이름 그대로 적으세요. 없는 이름이면 기본 글꼴로 보입니다.</span></div>`}
       <div class="row"><span class="b grow">글자와 화면 크기</span><${Seg} label="크기" value=${cfg.scale} items=${[[0.9, '작게'], [1, '보통'], [1.1, '크게'], [1.25, '더 크게']]} onPick=${(v) => set({ scale: v })}/></div>
       <label class="row"><span class="b grow">열 때 첫 화면</span><select value=${cfg.startTab} onChange=${(e) => set({ startTab: e.target.value })}>${TABS.map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select></label></section></div>
     <section class="card col" style="margin-top:20px"><div class="row"><h2 class="grow">장치 화면 타일</h2>${cfg.tiles.length > 0 && html`<button class="btn quiet" onClick=${() => set({ tiles: [] })}>기본값으로</button>`}</div>

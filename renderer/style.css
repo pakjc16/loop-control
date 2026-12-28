@@ -24,6 +24,7 @@ h2 { font-size: 18px; font-weight: 750; letter-spacing: -0.02em; }
 /* 넓은 제목 글꼴: 이름표, 제목, 메뉴, 주요 버튼에만. 설명은 Pretendard로 읽기 쉽게 */
 h1, h2, .wide, .tabs button, .modes button, .sens tr.hw button { font-family: var(--title); font-weight: 400; letter-spacing: 0; }
 :root[data-font=plain] :is(h1, h2) { font-weight: 800; } :root[data-font=plain] :is(.wide, .tabs button, .modes button, .sens tr.hw button) { font-weight: 700; }
+:root[data-font=own] .tabs button { font-size: 15px; } :root[data-font=own] h2 { font-size: 21px; }
 h1 { font-size: 28px; } h2 { font-size: 19px; } .btn.main { font-weight: 750; } .seg button { font-weight: 650; }
 
 /* 틀 */
