@@ -3,8 +3,9 @@
 @font-face { font-family: Chakra; src: url(fonts/chakra-petch-latin-600-normal.woff2) format('woff2'); font-weight: 600; }
 @font-face { font-family: Chakra; src: url(fonts/chakra-petch-latin-700-normal.woff2) format('woff2'); font-weight: 700; }
 @font-face { font-family: LoopWide; src: url(fonts/LoopWide.woff2) format('woff2'); font-weight: 100 900; }
+@font-face { font-family: Retrosans; src: url(fonts/establish-Retrosans.otf) format('opentype'); font-weight: 100 900; }
 @font-face { font-family: LoopNum; src: url(fonts/LoopNum.woff2) format('woff2'); font-weight: 100 900; }
-:root { --title: LoopWide, Pretendard; --bignum: LoopNum, Pretendard; --accent: #3dff6e; --bg: #0a0c0b; --s1: #121513; --s2: #181c19; --s3: #212622; --line: #303731; --line2: #555b66; --text: #eceef1; --dim: #a4a9b2; }
+:root { --title: Retrosans, Pretendard; --bignum: Retrosans, LoopNum, Pretendard; --accent: #3dff6e; --bg: #0a0c0b; --s1: #121513; --s2: #181c19; --s3: #212622; --line: #303731; --line2: #555b66; --text: #eceef1; --dim: #a4a9b2; }
 :root[data-tone=neutral] { --bg: #0d0e10; --s1: #15171a; --s2: #1b1d21; --s3: #24272c; --line: #33373e; }
 :root[data-tone=blue] { --bg: #090c12; --s1: #10151e; --s2: #161c27; --s3: #1f2735; --line: #2d3748; }
 :root[data-tone=black] { --bg: #000; --s1: #0c0c0c; --s2: #121212; --s3: #1e1e1e; --line: #2e2e2e; }
