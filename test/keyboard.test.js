@@ -42,3 +42,8 @@ test('앱 연동: 온도 색과 알림이 규칙보다 먼저', async () => {
   await tick(k, { readings: { cpu: { value: 30 } } }); assert.deepEqual(px(), [0, 90, 255]); await tick(k, { readings: { cpu: { value: 95 } } }); assert.deepEqual(px(), [255, 0, 0]);
   await tick(k, { alarms: ['pump3'] }); assert.equal(k.scene.name, '알림'); assert.equal(px()[1], 0); await tick(k); assert.equal(link.frame, null, '센서가 사라지면 원래 효과'); k.stop(); assert.throws(() => K.checkScene({ type: 'rm' }));
 });
+test('조명 미리보기: 색을 직접 골라도 움직이고, 고리는 가늘게 퍼진다', async () => {
+  const { Effects, NAMES } = await import('../renderer/m75fx.js'); const run = (n, o, k = 40) => { const e = new Effects(n, o); return Array.from({ length: k }, () => Array.from(e.frame())); };
+  for (const n of NAMES.filter((x) => !['still', 'gaming', 'off', 'reactive', 'glow'].includes(x))) for (const auto of [true, false]) { const f = run(n, { auto, color: [0, 0, 255], speed: 2 }, 90); assert.ok(new Set(f.map(String)).size > 5, n + (auto ? ' 자동' : ' 직접')); }
+  const lit = run('ripple', { speed: 2 }, 12).map((f) => { let c = 0; for (let i = 0; i < 270; i += 3) if (Math.max(f[i], f[i + 1], f[i + 2]) > 120) c++; return c; }); assert.ok(Math.max(...lit) > 4 && Math.max(...lit) < 30, String(lit));
+});

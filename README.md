@@ -1,4 +1,4 @@
-# LOOP (비공식 QUADRO 제어판) 0.4.1
+# LOOP (비공식 QUADRO 제어판) 0.4.2
 
 비공식 프로그램입니다. 사용 중 생긴 문제는 책임지지 않습니다. 처음에는 펌프가 없는 팬 하나로만 저장해 보세요.
 
@@ -40,7 +40,7 @@ vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 �
     npm run dist    # Windows 설치 파일 (Windows에서 실행)
 
 - `main/protocol.js` 바이트 해석과 기록 / `main/device.js` USB / `main/service.js` 전송, 저장, 알림, 자동 전환
-- `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면
+- `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면 / `renderer/m75fx.js` 펌웨어와 같은 조명 계산
 - `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.
 
 프로토콜 정보: OpenAqua 문서(Apache-2.0), Linux aquacomputer_d5next 문서. 센서: LibreHardwareMonitorLib 0.9.6 (MPL-2.0), PawnIO. 글꼴: Pretendard, Chakra Petch, 그리고 Black Han Sans와 Krona One을 고쳐 만든 Loop Wide, Loop Num (모두 OFL). 제목 글꼴: 스스로넷 설립체(establish Retrosans), 원본 그대로 사용.
