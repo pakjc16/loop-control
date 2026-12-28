@@ -1,0 +1,32 @@
+# LOOP (비공식 QUADRO 제어판) 0.3.1
+
+비공식 프로그램입니다. 사용 중 생긴 문제는 책임지지 않습니다. 처음에는 펌프가 없는 팬 하나로만 저장해 보세요.
+
+## 처음 실행
+1. aquasuite를 닫고 `Aquacomputer Service`를 중지합니다 (작업 관리자 > 서비스). 실행 중이면 LOOP는 읽기만 합니다.
+2. `LOOP-Setup.exe`를 설치합니다. 서명이 없어 Windows가 경고할 수 있습니다.
+3. 펌프가 꽂힌 단자를 고릅니다.
+4. 냉각 > 부팅할 때에서 "팬 전체 조용하게"를 누르고 Quadro에 저장합니다.
+5. 센서 화면에서 "모든 센서 켜기"를 누르고 Windows 권한 창에서 허용합니다. 다른 프로그램은 필요 없습니다.
+6. 냉각 화면의 기준 온도에서 원하는 CPU·GPU 온도를 바로 고르고 저장합니다. 처음 저장할 때만 팬 하나가 15초쯤 스스로 확인 동작을 합니다.
+
+센서 도우미는 `C:\Program Files\LOOP Sensor`에 설치되고 작업 스케줄러의 `LOOP Sensor`로 실행됩니다. LOOP를 지우기 전에 설정에서 끄세요.
+
+문제가 생기면 설정 > 설정 백업의 맨 아래 항목으로 되돌리거나 aquasuite에서 다시 저장하세요.
+
+## 업데이트
+새 버전이 나오면 LOOP 위쪽에 업데이트 버튼이 뜹니다. 누르면 받아서 설치하고 다시 켜집니다.
+
+릴리스하려면 `package.json`의 `version`을 올려 `main`에 올리면 됩니다. GitHub Actions가 설치 파일을 만들어 올립니다.
+
+## 개발
+    npm install
+    npm run sim     # 장치 없이 가상 Quadro로 실행
+    npm test        # 핵심 로직 테스트
+    npm start       # 실제 장치로 실행
+    npm run dist    # Windows 설치 파일 (Windows에서 실행)
+
+- `main/protocol.js` 바이트 해석과 기록 / `main/device.js` USB / `main/service.js` 전송, 저장, 알림, 자동 전환
+- `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.
+
+프로토콜 정보: OpenAqua 문서(Apache-2.0), Linux aquacomputer_d5next 문서. 센서: LibreHardwareMonitorLib 0.9.6 (MPL-2.0), PawnIO. 글꼴: Pretendard, Chakra Petch (OFL).

@@ -1,0 +1,38 @@
+name: release
+# package.json의 version을 올려 main에 올리면 Windows 설치 파일을 만들어 릴리스한다
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Click through the app with a virtual device
+        run: node test/e2e.cjs
+        continue-on-error: true
+      - name: Read sensors once
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process sensor/LoopSensor.exe -ArgumentList '--once' -PassThru; $p | Wait-Process -Timeout 90
+          Get-Content sensor/sensor.log; (Get-Content sensor/sensors.json -Raw).Substring(0, 400)
+          Remove-Item sensor/sensor.log, sensor/sensors.json -ErrorAction SilentlyContinue
+      - id: v
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version"); echo "v=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.new == 'yes'
+        run: npx electron-builder --win --x64 --publish always
