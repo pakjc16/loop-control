@@ -35,4 +35,9 @@ jobs:
           v=$(node -p "require('./package.json').version"); echo "v=$v" >> "$GITHUB_OUTPUT"
           if gh release view "v$v" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - if: steps.v.outputs.new == 'yes'
-        run: npx electron-builder --win --x64 --publish always
+        shell: bash
+        # 만들기와 올리기를 나눈다: electron-builder가 직접 올리면 릴리스를 동시에 두 번 만들어 실패할 때가 있다
+        run: |
+          npx electron-builder --win --x64 --publish never
+          test -f dist/latest.yml && grep -q "version: ${{ steps.v.outputs.v }}" dist/latest.yml
+          gh release create "v${{ steps.v.outputs.v }}" dist/LOOP-Setup.exe dist/LOOP-Setup.exe.blockmap dist/latest.yml --target "$GITHUB_SHA" --title "LOOP ${{ steps.v.outputs.v }}" --latest --notes "LOOP 안의 업데이트 버튼으로 받거나 LOOP-Setup.exe를 설치하세요."
