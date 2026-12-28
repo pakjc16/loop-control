@@ -9,6 +9,7 @@ const { HostSensors } = require('./host');
 const { Service } = require('./service');
 const { compile } = require('./formula');
 const { Updater } = require('./updater');
+const { Keyboard, HidLink, SimLink, checkScene } = require('./keyboard');
 
 const SIM = process.argv.includes('--sim');
 const HIDDEN = process.argv.includes('--hidden');
@@ -16,7 +17,7 @@ if (process.env.LOOP_DATA) app.setPath('userData', process.env.LOOP_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.loop.control');
 
-let win, tray, store, host, service, updater, quitting = false;
+let win, tray, store, host, service, updater, keyboard, quitting = false;
 const widgets = new Map();
 const ICON = path.join(__dirname, '..', 'build', 'icon.png'), TRAY = path.join(__dirname, '..', 'build', 'tray.png');
 const SENSOR_DIR = app.isPackaged ? path.join(process.resourcesPath, 'sensor') : path.join(__dirname, '..', 'sensor');
@@ -97,10 +98,10 @@ function buildTray() {
 /* ---------- 화면에서 오는 요청 ---------- */
 const str = (v, n = 60) => String(v == null ? '' : v).slice(0, n);
 const api = {
-  init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state }),
+  init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state, kb: keyboard.state() }),
   save: (p) => service.prepare(p.fans).then(() => service.write({ fans: p.fans, offsets: p.offsets, flowPulses: p.flowPulses, light: p.light }, 'save')).then((r) => { if (p.fans && !r.same) { store.set({ activeProfile: null }); pushConfig(); } return r; }),
   config: (patch) => {
-    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont'];
+    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont', 'kb'];
     const p = Object.fromEntries(Object.entries(patch).filter(([k]) => allow.includes(k)));
     if (p.lhmUrl && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(p.lhmUrl)) throw new Error('이 PC의 주소(127.0.0.1)만 쓸 수 있습니다');
     if (p.accent && !/^#[0-9a-f]{6}$/i.test(p.accent)) throw new Error('색상 형식이 다릅니다');
@@ -110,6 +111,7 @@ const api = {
     if (p.fanOff) p.fanOff = p.fanOff.map((v, i) => !!v && !(p.pumps || store.data.pumps)[i]); // 펌프는 숨길 수 없다
     if (p.pumps) p.fanOff = (p.fanOff || store.data.fanOff).map((v, i) => v && !p.pumps[i]);
     if (p.titleFont != null && !/^[\p{L}\p{N} _.()-]{1,50}$/u.test(p.titleFont)) throw new Error('글꼴 이름에 쓸 수 없는 글자가 있습니다');
+    if (p.kb) p.kb = { on: !!p.kb.on, alarm: !!p.kb.alarm, idle: checkScene(p.kb.idle), rules: (Array.isArray(p.kb.rules) ? p.kb.rules : []).slice(0, 50).map((r) => ({ id: str(r.id, 20), exe: str(r.exe, 100).trim(), scene: checkScene(r.scene) })).filter((r) => r.scene) };
     if (p.appName != null) p.appName = str(p.appName, 14).trim() || 'LOOP';
     if (p.scale != null) p.scale = Math.min(1.3, Math.max(0.8, Number(p.scale) || 1));
     if (p.mixers) {
@@ -182,6 +184,22 @@ const api = {
   series: ({ ids, minutes }) => service.series(ids.slice(0, 8), Math.min(1440, minutes)),
   calibrate: (fan) => service.calibrate(fan),
   restore: (name) => service.restore(name).then(pushConfig),
+  kbKey: ({ i, code }) => keyboard.setKey(i, code),
+  kbReset: () => keyboard.resetKeys(),
+  kbLight: (l) => keyboard.setLight(l),
+  kbOptions: (v) => keyboard.setOptions(v),
+  kbUnlock: () => keyboard.startUnlock(),
+  kbMacro: async ({ n, steps }) => { if (!Array.isArray(steps)) throw new Error('잘못된 매크로입니다'); await keyboard.saveMacro(n, steps); return true; },
+  kbPreview: (scene) => { if (!keyboard.connected) throw new Error('키보드가 연결되어 있지 않습니다'); keyboard.preview = { scene: { ...checkScene(scene), name: '미리보기' }, until: Date.now() + 5000 }; },
+  kbExport: async () => {
+    const data = keyboard.backup(), r = await dialog.showSaveDialog(win, { defaultPath: 'm75-settings.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+    if (!r.canceled) fs.writeFileSync(r.filePath, JSON.stringify(data));
+    return !r.canceled;
+  },
+  kbImport: async () => {
+    const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
+    return r.canceled ? null : keyboard.restore(JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')));
+  },
   openFolder: () => shell.openPath(store.dir),
   updateCheck: async () => { await updater.check(); return updater.state; },
   updateInstall: () => updater.install(),
@@ -206,7 +224,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   if (service && service.spin) { e.preventDefault(); const t = service.spin; service.spinEnd().catch(() => { service.spin = null; }).finally(() => { if (service.spin === t) service.spin = null; app.quit(); }); }
 });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (service) service.stop(); if (store) store.save(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (keyboard) keyboard.stop(); if (service) service.stop(); if (store) store.save(); });
 app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
   store = new Store(app.getPath('userData'));
@@ -214,7 +232,10 @@ app.whenReady().then(async () => {
   const { SimDevice } = require('./sim'), { QuadroDevice } = require('./device');
   const simDev = SIM && new SimDevice();
   service = new Service({ store, host, sim: SIM, makeDevice: () => (SIM ? simDev : new QuadroDevice()) });
-  service.on('tick', () => send('tick', service.snapshot()));
+  const simKb = SIM && new SimLink();
+  keyboard = new Keyboard({ store, makeLink: () => (SIM ? simKb : new HidLink()) });
+  keyboard.on('state', () => send('kb', keyboard.state()));
+  service.on('tick', () => { send('tick', service.snapshot()); keyboard.tick({ readings: service.readings, alarms: service.activeAlarms(), procs: service.procs }).catch(() => {}); });
   service.on('settings', () => send('settings', service.settings));
   service.on('config', pushConfig);
   service.on('alarm', (a, detail) => notify(a.builtin ? '펌프 확인 필요' : '알림: ' + a.name, detail));
