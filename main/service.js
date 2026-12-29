@@ -29,8 +29,9 @@ class Service extends EventEmitter {
   }
   get cfg() { return this.store.data; }
   get softBase() { return this.sim ? this.device && this.device.softBase : this.cfg.softBase; }
-  start() { this.timer = setInterval(() => this.tick().catch((e) => { this.connError = e.message; }), 1000); return this.tick(); }
-  stop() { clearInterval(this.timer); if (this.device) this.device.close(); }
+  /* 프로그램 확인은 Quadro 연결이 늦거나 막혀도 따로 돈다 */
+  start() { this.procTimer = setInterval(() => this.checkProcesses().catch(() => {}), 2000); this.checkProcesses().catch(() => {}); this.timer = setInterval(() => this.tick().catch((e) => { this.connError = e.message; }), 1000); return this.tick(); }
+  stop() { clearInterval(this.timer); clearInterval(this.procTimer); if (this.device) this.device.close(); }
   exclusive(fn) { const p = this.lock.then(fn, fn); this.lock = p.catch(() => {}); return p; }
 
   async connect() {
@@ -51,7 +52,6 @@ class Service extends EventEmitter {
     try {
       this.tickNo++;
       this.host.poll();
-      if (this.tickNo % 5 === 1) this.checkProcesses();
       await this.connect();
       const st = this.device && this.device.getStatus();
       this.status = st || null;
@@ -159,7 +159,9 @@ class Service extends EventEmitter {
   activeAlarms() { return Object.entries(this.alarmState).filter(([, s]) => s.fired).map(([id]) => id); }
 
   async checkProcesses() {
-    const list = await processes();
+    if (this.checking) return;
+    this.checking = true;
+    let list; try { list = await processes(); } finally { this.checking = false; }
     if (!list) return;
     this.procs = list;
     this.vendor = !this.sim && list.some((p) => /^(aquasuite|aquacomputerservice)/.test(p));

@@ -1,0 +1,22 @@
+name: check
+# 합치기 전에 실제 Windows에서 돌려본다. 릴리스는 만들지 않는다
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Read running programs
+        run: node -e "const{processes,tasklist}=require('./main/host');(async()=>{for(let i=0;i<4;i++){const t=Date.now(),l=await processes();console.log('API',Date.now()-t,'ms',l.length)}const a=await processes(),b=await tasklist(),miss=[...new Set(b)].filter(x=>!a.includes(x)&&!/^(system idle process|tasklist.exe|conhost.exe|wmiprvse.exe)$/.test(x));console.log('tasklist',b.length,'빠진 것',miss);if(!a.includes('node.exe')||miss.length)process.exit(1)})()"
+      - name: Start hidden in the tray
+        run: node test/hidden.cjs
+      - run: node test/e2e.cjs

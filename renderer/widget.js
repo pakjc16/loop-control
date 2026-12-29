@@ -1,10 +1,11 @@
 import { html, render, useState, useEffect } from './vendor/preact.js';
-import { call, fmt, FanIcon, Chart, COLORS } from './ui.js';
+import { applyFont, call, fmt, FanIcon, Chart, COLORS } from './ui.js';
 const wid = new URLSearchParams(location.search).get('id');
 const RANGE = { '°C': [20, 95], '%': [0, 100], RPM: [0, 3000], W: [0, 600], 'L/h': [0, 250], V: [11, 13] };
 function Widget() {
   const [cfg, setCfg] = useState(null), [snap, setSnap] = useState(null);
   useEffect(() => { call('init').then((r) => { setCfg(r.config); setSnap(r.snap); }); window.loop.on('config', setCfg); window.loop.on('tick', setSnap); }, []);
+  useEffect(() => { if (cfg) applyFont(cfg).catch(() => {}); }, [cfg && cfg.titleFont, cfg && cfg.fontAll, cfg && cfg.fontFile && cfg.fontFile.at]);
   if (!cfg || !snap) return null;
   const w = cfg.widgets.find((x) => x.id === wid);
   if (!w) return null;
@@ -16,7 +17,7 @@ function Widget() {
   else if (w.type === 'gauge') {
     const [lo, hi] = RANGE[a && a.unit] || [0, 100], k = a ? Math.min(1, Math.max(0, (a.value - lo) / (hi - lo))) : 0, len = 2 * Math.PI * 80 * 0.75;
     body = html`<div class="t" style="text-align:center">${a ? a.name : '신호 없음'}</div><svg viewBox="0 0 200 176"><g fill="none" stroke-width="13" transform="rotate(135 100 96)"><circle cx="100" cy="96" r="80" stroke="#33373e" stroke-dasharray=${`${len} 999`}/><circle cx="100" cy="96" r="80" stroke="var(--accent)" stroke-dasharray=${`${len * k} 999`}/></g>
-      <text x="100" y="110" text-anchor="middle" fill="#fff" font-family="Chakra" font-weight="600" font-size="46">${fmt(a)}</text><text x="100" y="136" text-anchor="middle" fill="#c9ced6" font-family="Chakra" font-size="17">${a ? a.unit : ''}</text></svg>`;
+      <text x="100" y="110" text-anchor="middle" fill="#fff" style="font-family:var(--numf)" font-weight="600" font-size="46">${fmt(a)}</text><text x="100" y="136" text-anchor="middle" fill="#c9ced6" style="font-family:var(--numf)" font-size="17">${a ? a.unit : ''}</text></svg>`;
   } else if (w.type === 'graph') body = html`<div class="row" style="gap:14px;flex-wrap:wrap">${w.sensors.map((id, i) => html`<span class="t"><span style=${`color:${i ? COLORS[i] : cfg.accent}`}>● </span>${R[id] ? R[id].name : '신호 없음'} <b class="num">${fmt(R[id])}</b></span>`)}</div><${Chart} className="" ids=${w.sensors} minutes=${10} axis=${false} accent=${cfg.accent}/>`;
   else if (w.type === 'fan') {
     const i = Number((/^fan(\d)/.exec(w.sensors[0]) || [])[1] || 1), f = snap.status && snap.status.fans[i - 1];
