@@ -244,6 +244,7 @@ app.whenReady().then(async () => {
   service = new Service({ store, host, sim: SIM, makeDevice: () => (SIM ? simDev : new QuadroDevice()) });
   const simKb = SIM && new SimLink();
   keyboard = new Keyboard({ store, makeLink: () => (SIM ? simKb : new HidLink()) });
+  if (SIM) global.loopTest = { keyboard, service, link: simKb };
   keyboard.on('state', () => send('kb', keyboard.state()));
   service.on('tick', () => { send('tick', service.snapshot()); keyboard.tick({ readings: service.readings, alarms: service.activeAlarms(), procs: service.procs }).catch(() => {}); });
   service.on('settings', () => send('settings', service.settings));

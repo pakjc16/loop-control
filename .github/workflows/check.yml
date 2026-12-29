@@ -1,0 +1,20 @@
+name: check
+# 합치기 전에 실제 Windows에서 돌려본다. 릴리스는 만들지 않는다
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: node -e "const{processes}=require('./main/host');(async()=>{for(let i=0;i<4;i++){const t=Date.now(),l=await processes();console.log(Date.now()-t,'ms',l&&l.length)}})()"
+      - name: Start hidden in the tray
+        run: node test/hidden.cjs
