@@ -133,8 +133,9 @@ class Keyboard extends EventEmitter {
       if (!this.link) return no(new Error('키보드가 연결되어 있지 않습니다'));
       const b = Buffer.alloc(SIZE); b.set(bytes); const link = this.link;
       const same = match || ((r) => r[0] === b[0] && r[1] === b[1] && r[2] === b[2]), end = () => { clearTimeout(t); link.onData = null; };
-      const t = setTimeout(() => { end(); no(new Error('키보드가 응답하지 않습니다')); }, this.timeout || 1000);
-      link.onData = (r) => { if (r[0] === 0xff && b[0] !== 0xfe) { end(); no(new Error('키보드가 받아들이지 않은 설정입니다')); } else if (same(r)) { end(); ok(r); } };
+      // 부팅 직후처럼 PC가 멈칫했다 풀리면 답이 와 있어도 타이머가 먼저 울린다. 쌓인 답을 받을 틈을 한 번 준다
+      const t = setTimeout(() => setImmediate(() => setImmediate(() => { if (link.onData === got) { end(); no(new Error('키보드가 응답하지 않습니다')); } })), this.timeout || 1000);
+      const got = link.onData = (r) => { if (r[0] === 0xff && b[0] !== 0xfe) { end(); no(new Error('키보드가 받아들이지 않은 설정입니다')); } else if (same(r)) { end(); ok(r); } };
       try { link.write(b); } catch (e) { end(); this.lost(); no(new Error('키보드 연결이 끊겼습니다')); }
     });
     const p = this.chain.then(go, go); this.chain = p.catch(() => {}); return p;
@@ -233,6 +234,8 @@ class Keyboard extends EventEmitter {
   }
 
   /* 1초마다: 연결 확인, 실행 중인 프로그램과 알림에 맞는 장면 고르기 */
+  /* 창이나 Quadro 상태와 상관없이 스스로 돈다. 트레이로만 떠 있어도 같다 */
+  start(get) { const go = () => this.tick(get()).catch((e) => this.emit('trouble', e.message)); this.timer = setInterval(go, 1000); go(); }
   async tick({ readings, alarms, procs }) {
     await this.connect();
     if (!this.connected) return;
@@ -256,7 +259,7 @@ class Keyboard extends EventEmitter {
   }
   /* 답이 없는 명령 */
   send(bytes) { const go = async () => { if (!this.link) return; const b = Buffer.alloc(SIZE); b.set(bytes); try { this.link.write(b); } catch (_) { this.lost(); } }; const p = this.chain.then(go, go); this.chain = p.catch(() => {}); return p; }
-  stop() { clearInterval(this.anim); if (this.link) { try { if (this.painted) { const b = Buffer.alloc(SIZE); b[0] = 0xf1; this.link.write(b); } } catch (_) { /* 이미 끊김 */ } this.link.close(); } this.link = null; }
+  stop() { clearInterval(this.timer); clearInterval(this.anim); if (this.link) { try { if (this.painted) { const b = Buffer.alloc(SIZE); b[0] = 0xf1; this.link.write(b); } } catch (_) { /* 이미 끊김 */ } this.link.close(); } this.link = null; }
 }
 /* 같은 기능을 가리키는 두 번호 중 하나로 맞춘다 (Vial 앱이 저장한 0x7E40대 -> 0x7E00대) */
 function norm(k) { return k >= 0x7e40 && k < 0x7e60 ? k - 0x40 : k; }

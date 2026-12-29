@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useRef } from './vendor/preact.js';
-import { call, clone, same, uid, fmt, num, FanIcon, Num, Text, Seg, Slide, Check, SensorPick, Chart, COLORS, Spark, spark, feed, seed, Picker, sensorGroups, isLimit } from './ui.js';
+import { applyFont, call, clone, same, uid, fmt, num, FanIcon, Num, Text, Seg, Slide, Check, SensorPick, Chart, COLORS, Spark, spark, feed, seed, Picker, sensorGroups, isLimit } from './ui.js';
 import { CurveEditor, interp } from './curve.js';
 import { Keyboard } from './keyboard.js';
 
@@ -29,9 +29,8 @@ function App() {
     window.loop.on('tick', (x) => { feed(x.readings); setSnap(x); }); window.loop.on('update', (u) => setUp({ ...u })); window.loop.on('config', setCfg); window.loop.on('kb', setKb); window.loop.on('settings', takeDev);
     window.loop.on('toast', (t) => toast(t.title + ': ' + t.body, /실패|확인|알림/.test(t.title)));
   }, []);
-  useEffect(() => { if (cfg) document.documentElement.style.setProperty('--accent', cfg.accent); if (cfg) { const own = !['wide', 'plain'].includes(cfg.titleFont), font = cfg.titleFont === 'file' ? 'LoopUser' + (cfg.fontFile ? cfg.fontFile.at : '') : cfg.titleFont === 'retro' ? 'Retrosans' : cfg.titleFont, d = document.documentElement.style; d.setProperty('--title', own ? `"${font}", Pretendard` : cfg.titleFont === 'wide' ? 'LoopWide, Pretendard' : 'Pretendard'); d.setProperty('--bignum', own ? `"${font}", LoopNum, Pretendard` : cfg.titleFont === 'wide' ? 'LoopNum, Pretendard' : 'Chakra, Pretendard'); }
-    if (cfg) Object.assign(document.documentElement.dataset, { font: ['plain', 'wide'].includes(cfg.titleFont) ? cfg.titleFont : 'own', tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow, cfg && cfg.titleFont, cfg && cfg.fontFile && cfg.fontFile.at]);
-  useEffect(() => { if (cfg && cfg.titleFont === 'file' && cfg.fontFile) call('fontData').then((b) => new FontFace('LoopUser' + cfg.fontFile.at, b).load()).then((f) => document.fonts.add(f)).catch(() => toast('글꼴 파일을 읽지 못해 기본 글꼴로 보여줍니다', true)); }, [cfg && cfg.titleFont, cfg && cfg.fontFile && cfg.fontFile.at]);
+  useEffect(() => { if (cfg) { document.documentElement.style.setProperty('--accent', cfg.accent); Object.assign(document.documentElement.dataset, { tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); } }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow]);
+  useEffect(() => { if (cfg) applyFont(cfg).catch(() => toast('글꼴 파일을 읽지 못해 기본 글꼴로 보여줍니다', true)); }, [cfg && cfg.titleFont, cfg && cfg.fontAll, cfg && cfg.fontFile && cfg.fontFile.at]);
   if (!cfg || !snap) return null;
 
   const run = async (name, arg, ok) => { try { const r = await call(name, arg); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); return undefined; } };
@@ -78,7 +77,7 @@ function Stream({ ids, R, cfg }) {
   const lo = Math.floor((Math.min(30, ...vals) - 3) / 10) * 10, hi = Math.max(70, Math.ceil((Math.max(...vals, 0) + 5) / 10) * 10), Y = (v) => 2 + (1 - (v - lo) / (hi - lo)) * (h - 4), marks = [];
   for (let v = lo + 10; v < hi; v += hi - lo > 60 ? 20 : 10) marks.push(v);
   return html`<div class="stream" ref=${ref}><svg width=${w} height=${h} role="img" aria-label="최근 2분 온도">
-    ${marks.map((v) => html`<path d=${`M0 ${Y(v)}H${w}`} stroke="var(--s3)"/><text x="0" y=${Y(v) - 5} fill="#7d877f" font-family="Chakra" font-weight="500" font-size="13">${v}°</text>`)}
+    ${marks.map((v) => html`<path d=${`M0 ${Y(v)}H${w}`} stroke="var(--s3)"/><text x="0" y=${Y(v) - 5} fill="#7d877f" style="font-family:var(--numf)" font-weight="500" font-size="13">${v}°</text>`)}
     ${[...temps].reverse().map((id) => { const k = temps.indexOf(id), s = spark(id, w, h, 120, 1, [lo, hi]), c = k ? COLORS[k] : cfg.accent; return s && html`<g key=${id}>${!k && html`<path d=${`${s.d}L${s.last[0]} ${h}L${s.first} ${h}Z`} fill=${c} opacity="0.1"/>`}<path d=${s.d} fill="none" stroke=${c} stroke-width=${k ? 2 : 3} stroke-linejoin="round"/><circle cx=${s.last[0] - 4} cy=${s.last[1]} r="4.5" fill=${c}/></g>`; })}</svg></div>`;
 }
 function Home({ cfg, snap, draft, setSel, setTab, set, run }) {
@@ -279,7 +278,7 @@ function Profiles({ cfg, set, run, dev }) {
         <input type="text" class="num" readonly style="width:150px" aria-label="단축키" title="Ctrl 또는 Alt와 함께 누르세요. Backspace로 지웁니다" placeholder="단축키 누르기" value=${p.hotkey} onKeyDown=${(e) => { if (e.key === 'Tab') return; const k = keyOf(e); if (k !== null) run('profileEdit', { pid: p.id, hotkey: k }); }}/>
         <span class="row end" style="gap:6px"><button class="btn" disabled=${cfg.activeProfile === p.id} onClick=${() => run('profileApply', p.id, '프로필을 적용했습니다')}>${cfg.activeProfile === p.id ? '사용 중' : '적용'}</button><button class="btn quiet" onClick=${() => run('profileSave', { pid: p.id }, '현재 설정으로 덮어썼습니다')}>덮어쓰기</button><button class="btn quiet" onClick=${() => run('profileDelete', p.id)}>삭제</button></span></div>`)}
       ${!P.length && html`<p class="dim">저장된 프로필이 없습니다.</p>`}</section>
-    <section class="card col" style="gap:16px"><${Check} label="프로그램에 따라 자동 전환" note="실행 중인 프로그램을 5초마다 확인합니다. 전환은 최소 1분 간격입니다." value=${cfg.autoOn} onSet=${(v) => set({ autoOn: v })}/>
+    <section class="card col" style="gap:16px"><${Check} label="프로그램에 따라 자동 전환" note="실행 중인 프로그램을 2초마다 확인합니다. 전환은 최소 1분 간격입니다." value=${cfg.autoOn} onSet=${(v) => set({ autoOn: v })}/>
       ${cfg.autoRules.map((r, i) => html`<div class="row"><${Text} label="실행 파일" value=${r.exe} width="100%" placeholder="Cyberpunk2077.exe" onSet=${(v) => set({ autoRules: cfg.autoRules.map((x, k) => (k === i ? { ...x, exe: v } : x)) })}/>${sel(r.profile, (v) => set({ autoRules: cfg.autoRules.map((x, k) => (k === i ? { ...x, profile: v } : x)) }), '프로필 고르기')}<button class="btn quiet" onClick=${() => set({ autoRules: cfg.autoRules.filter((_, k) => k !== i) })}>삭제</button></div>`)}
       <div class="row"><button class="btn" onClick=${() => set({ autoRules: [...cfg.autoRules, { exe: '', profile: null }] })}>규칙 추가</button><label class="row end">평소에는 ${sel(cfg.defaultProfile, (v) => set({ defaultProfile: v }), '바꾸지 않음')}</label></div></section></div>`;
 }
@@ -339,9 +338,10 @@ function Look({ cfg, snap, set, run, setTab }) {
       <${Check} label="네온 빛 번짐" value=${cfg.glow} onSet=${(v) => set({ glow: v })}/></section>
     <section class="card col" style="gap:20px"><h2>화면</h2>
       <div class="row"><span class="b grow">왼쪽 위 이름</span><${Text} label="프로그램 이름" value=${cfg.appName} width=${170} onSet=${(v) => set({ appName: v })}/></div>
-      <div class="row wrap"><span class="b grow">제목 글꼴</span><${Seg} label="제목 글꼴" value=${['retro', 'wide', 'plain', 'file'].includes(cfg.titleFont) ? cfg.titleFont : 'own'} items=${[['retro', '레트로'], ['wide', '넓게'], ['plain', '기본'], ['file', '글꼴 파일'], ['own', '설치된 글꼴']]} onPick=${(v) => (v === 'file' && !cfg.fontFile ? run('fontPick') : set({ titleFont: v === 'own' ? 'DS스테레오 Mild' : v }))}/></div>
+      <div class="row wrap"><span class="b grow">글꼴</span><${Seg} label="글꼴" value=${['retro', 'wide', 'plain', 'file'].includes(cfg.titleFont) ? cfg.titleFont : 'own'} items=${[['retro', '레트로'], ['wide', '넓게'], ['plain', '기본'], ['file', '글꼴 파일'], ['own', '설치된 글꼴']]} onPick=${(v) => (v === 'file' && !cfg.fontFile ? run('fontPick') : set({ titleFont: v === 'own' ? 'DS스테레오 Mild' : v }))}/></div>
       ${cfg.titleFont === 'file' && html`<div class="row"><span class="grow">${cfg.fontFile ? cfg.fontFile.name : '고른 파일 없음'}</span><button class="btn" onClick=${() => run('fontPick')}>다른 파일 고르기</button></div>`}
       ${!['retro', 'wide', 'plain', 'file'].includes(cfg.titleFont) && html`<div class="f"><div class="row"><span class="grow">Windows에 설치된 글꼴 이름</span><${Text} label="글꼴 이름" value=${cfg.titleFont} width=${220} onSet=${(v) => v && set({ titleFont: v })}/></div><span class="sm dim">설정 > 개인 설정 > 글꼴에 나오는 이름 그대로 적으세요. 없는 이름이면 기본 글꼴로 보입니다.</span></div>`}
+      ${!['wide', 'plain'].includes(cfg.titleFont) && html`<${Check} label="모든 글자에 쓰기" note="끄면 제목과 큰 숫자에만 씁니다. 글꼴에 없는 글자는 기본 글꼴로 보입니다" value=${cfg.fontAll} onSet=${(v) => set({ fontAll: v })}/>`}
       <div class="row"><span class="b grow">글자와 화면 크기</span><${Seg} label="크기" value=${cfg.scale} items=${[[0.9, '작게'], [1, '보통'], [1.1, '크게'], [1.25, '더 크게']]} onPick=${(v) => set({ scale: v })}/></div>
       <label class="row"><span class="b grow">열 때 첫 화면</span><select value=${cfg.startTab} onChange=${(e) => set({ startTab: e.target.value })}>${TABS.map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select></label></section></div>
     <section class="card col" style="margin-top:20px"><div class="row"><h2 class="grow">장치 화면 타일</h2>${cfg.tiles.length > 0 && html`<button class="btn quiet" onClick=${() => set({ tiles: [] })}>기본값으로</button>`}</div>

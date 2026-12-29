@@ -28,6 +28,10 @@ function lockDown(w) {
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   w.webContents.on('will-navigate', (e) => e.preventDefault());
 }
+/* 문제를 나중에 찾을 수 있게 남기는 짧은 기록 (loop.log, 200KB까지) */
+function log(text) {
+  try { const f = path.join(store.dir, 'loop.log'); if (fs.existsSync(f) && fs.statSync(f).size > 2e5) fs.renameSync(f, f + '.old'); fs.appendFileSync(f, new Date().toLocaleString('sv') + ' ' + text + '\n'); } catch (_) { /* 기록은 없어도 된다 */ }
+}
 function send(ch, data) {
   for (const w of [win, ...widgets.values()]) if (w && !w.isDestroyed() && (w.isVisible() || ch !== 'tick')) w.webContents.send(ch, data);
 }
@@ -101,7 +105,7 @@ const api = {
   init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state, kb: keyboard.state() }),
   save: (p) => service.prepare(p.fans).then(() => service.write({ fans: p.fans, offsets: p.offsets, flowPulses: p.flowPulses, light: p.light }, 'save')).then((r) => { if (p.fans && !r.same) { store.set({ activeProfile: null }); pushConfig(); } return r; }),
   config: (patch) => {
-    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont', 'kb'];
+    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont', 'fontAll', 'kb'];
     const p = Object.fromEntries(Object.entries(patch).filter(([k]) => allow.includes(k)));
     if (p.lhmUrl && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(p.lhmUrl)) throw new Error('이 PC의 주소(127.0.0.1)만 쓸 수 있습니다');
     if (p.accent && !/^#[0-9a-f]{6}$/i.test(p.accent)) throw new Error('색상 형식이 다릅니다');
@@ -111,6 +115,7 @@ const api = {
     if (p.fanOff) p.fanOff = p.fanOff.map((v, i) => !!v && !(p.pumps || store.data.pumps)[i]); // 펌프는 숨길 수 없다
     if (p.pumps) p.fanOff = (p.fanOff || store.data.fanOff).map((v, i) => v && !p.pumps[i]);
     if (p.titleFont != null && !/^[\p{L}\p{N} _.()-]{1,50}$/u.test(p.titleFont)) throw new Error('글꼴 이름에 쓸 수 없는 글자가 있습니다');
+    if (p.fontAll != null) p.fontAll = !!p.fontAll;
     if (p.kb) p.kb = { on: !!p.kb.on, alarm: !!p.kb.alarm, idle: checkScene(p.kb.idle), rules: (Array.isArray(p.kb.rules) ? p.kb.rules : []).slice(0, 50).map((r) => ({ id: str(r.id, 20), exe: str(r.exe, 100).trim(), scene: checkScene(r.scene) })).filter((r) => r.scene) };
     if (p.appName != null) p.appName = str(p.appName, 14).trim() || 'LOOP';
     if (p.scale != null) p.scale = Math.min(1.3, Math.max(0.8, Number(p.scale) || 1));
@@ -244,9 +249,14 @@ app.whenReady().then(async () => {
   service = new Service({ store, host, sim: SIM, makeDevice: () => (SIM ? simDev : new QuadroDevice()) });
   const simKb = SIM && new SimLink();
   keyboard = new Keyboard({ store, makeLink: () => (SIM ? simKb : new HidLink()) });
+  if (process.argv.includes('--sim-stuck')) simDev.readRaw = () => new Promise(() => {}); // 시험용: Quadro가 답하지 않는 상황
   if (SIM) global.loopTest = { keyboard, service, link: simKb };
-  keyboard.on('state', () => send('kb', keyboard.state()));
-  service.on('tick', () => { send('tick', service.snapshot()); keyboard.tick({ readings: service.readings, alarms: service.activeAlarms(), procs: service.procs }).catch(() => {}); });
+  log(`LOOP ${app.getVersion()} 시작${HIDDEN ? ' (트레이)' : ''}`);
+  let seen = ''; const note = () => { const s = (keyboard.connected ? '키보드 연결' : '키보드 없음: ' + (keyboard.error || '여는 중')) + ', 장면: ' + ((keyboard.scene && keyboard.scene.name) || '원래 효과'); if (s !== seen) { seen = s; log(s); } };
+  keyboard.on('state', () => { note(); send('kb', keyboard.state()); });
+  keyboard.on('trouble', (m) => log('키보드 오류: ' + m));
+  service.on('tick', () => send('tick', service.snapshot()));
+  keyboard.start(() => ({ readings: service.readings, alarms: service.activeAlarms(), procs: service.procs }));
   service.on('settings', () => send('settings', service.settings));
   service.on('config', pushConfig);
   service.on('alarm', (a, detail) => notify(a.builtin ? '펌프 확인 필요' : '알림: ' + a.name, detail));
@@ -258,7 +268,7 @@ app.whenReady().then(async () => {
   updater.on('change', (s) => { send('update', s); if (s.status === 'available' && s.version !== updater.told) { updater.told = s.version; if (!win || !win.isVisible()) notify('새 버전 ' + s.version, 'LOOP를 열고 업데이트 버튼을 누르세요'); } });
   setTimeout(() => updater.check(true), 8000);
   setInterval(() => updater.check(true), 6 * 3600 * 1000);
-  await service.start();
+  await Promise.race([new Promise((r) => setTimeout(r, 3000)), service.start().catch((e) => log('Quadro 오류: ' + e.message))]); // 여기서 막혀도 메뉴와 창은 떠야 한다
   buildTray(); syncWidgets(); hotkeys();
   if (!(HIDDEN && store.data.startHidden)) openMain();
 });

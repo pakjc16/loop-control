@@ -15,6 +15,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: node -e "const{processes}=require('./main/host');(async()=>{for(let i=0;i<4;i++){const t=Date.now(),l=await processes();console.log(Date.now()-t,'ms',l&&l.length)}})()"
+      - name: Read running programs
+        run: node -e "const{processes,tasklist}=require('./main/host');(async()=>{for(let i=0;i<4;i++){const t=Date.now(),l=await processes();console.log('API',Date.now()-t,'ms',l.length)}const a=await processes(),b=await tasklist(),miss=[...new Set(b)].filter(x=>!a.includes(x)&&!/^(system idle process|tasklist.exe|conhost.exe|wmiprvse.exe)$/.test(x));console.log('tasklist',b.length,'빠진 것',miss);if(!a.includes('node.exe')||miss.length)process.exit(1)})()"
       - name: Start hidden in the tray
         run: node test/hidden.cjs
+      - run: node test/e2e.cjs

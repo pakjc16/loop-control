@@ -64,6 +64,9 @@ function Board({ keys, defaults, layer = 0, sel, onPick, light }) {
     show(step()); raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [light && JSON.stringify(light)]);
+  /* 넓은 글꼴이면 키 밖으로 나가는 글자만 줄인다 */
+  const fit = () => svg.current && svg.current.querySelectorAll('.cap text').forEach((t) => { t.style.fontSize = ''; const r = t.parentNode.querySelector('rect').width.baseVal.value - 8, w = t.getComputedTextLength(); if (w > r) t.style.fontSize = `${(t.getAttribute('font-size') * r) / w}px`; });
+  useEffect(fit); useEffect(() => { document.fonts.addEventListener('loadingdone', fit); return () => document.fonts.removeEventListener('loadingdone', fit); }, []);
   const lit = light;
   return html`<svg ref=${svg} class=${'kbd' + (lit ? ' lit' : '')} viewBox=${`0 0 ${16.15 * U + 24} ${6.25 * U + 24}`} role="group" aria-label="M75 키보드"><rect class="case" width=${16.15 * U + 24} height=${6.25 * U + 24} rx="16"/>
     ${BAR.map((c, i) => html`<rect data-rc=${lit ? `5,${c}` : undefined} class="lbar" x=${12 + 1.45 * U} y=${12 + 6 + i * 9.5} width="12" height="7.5" rx="1"/>`)}
@@ -125,8 +128,8 @@ function Apps({ kb, cfg, snap, set, run }) {
   const k = cfg.kb, save = (p) => set({ kb: { ...k, ...p } }), edit = (id, p) => save({ rules: k.rules.map((r) => (r.id === id ? { ...r, ...p } : r)) }), R = snap.readings;
   const try_ = (scene) => run('kbPreview', scene, '5초 동안 보여줍니다');
   return html`<div class="card row wrap" style="border:0;padding-top:0"><div class="grow"><p class="b">${kb.scene ? `지금 켜진 장면: ${kb.scene}` : '지금은 키보드에 저장된 효과가 켜져 있습니다'}</p><p class="dim">유선으로 연결하고 LOOP가 켜져 있을 때 바뀝니다. 프로그램을 끄면 원래 효과로 돌아갑니다.</p></div></div>
-    <div class="card col" style="gap:16px"><div class="row"><div class="grow"><${Check} label="프로그램에 따라 조명 바꾸기" note="실행 중인 프로그램을 5초마다 확인하고, 위에 있는 규칙을 먼저 씁니다" value=${k.on} onSet=${(v) => save({ on: v })}/></div></div>
-      ${k.rules.map((r) => html`<div class="col" key=${r.id} style="border-top:1px solid var(--s3);padding-top:14px"><div class="row"><${Text} label="실행 파일" value=${r.exe} width=${280} placeholder="League of Legends.exe" onSet=${(v) => edit(r.id, { exe: v })}/><button class="btn end" onClick=${() => try_(r.scene)}>보여주기</button><button class="btn quiet" onClick=${() => save({ rules: k.rules.filter((x) => x.id !== r.id) })}>삭제</button></div><${SceneEdit} scene=${r.scene} R=${R} onSet=${(s) => edit(r.id, { scene: s })}/></div>`)}
+    <div class="card col" style="gap:16px"><div class="row"><div class="grow"><${Check} label="프로그램에 따라 조명 바꾸기" note="실행 중인 프로그램을 2초마다 확인하고, 위에 있는 규칙을 먼저 씁니다" value=${k.on} onSet=${(v) => save({ on: v })}/></div></div>
+      ${k.rules.map((r) => html`<div class="col" key=${r.id} style="border-top:1px solid var(--s3);padding-top:14px"><div class="row"><${Text} label="실행 파일" value=${r.exe} width=${280} placeholder="예: League of Legends.exe" onSet=${(v) => edit(r.id, { exe: v })}/><button class="btn end" onClick=${() => try_(r.scene)}>보여주기</button><button class="btn quiet" onClick=${() => save({ rules: k.rules.filter((x) => x.id !== r.id) })}>삭제</button></div>${!r.exe && html`<p class="sm dim">실행 파일 이름을 적어야 이 규칙이 켜집니다</p>`}<${SceneEdit} scene=${r.scene} R=${R} onSet=${(s) => edit(r.id, { scene: s })}/></div>`)}
       <button class="btn main" style="align-self:flex-start" onClick=${() => save({ on: true, rules: [...k.rules, { id: uid(), exe: '', scene: clone(NEW) }] })}>프로그램 추가</button></div>
     <div class="card col" style="gap:16px"><${Check} label="평소에도 LOOP가 조명을 정하기" note="예를 들어 CPU 온도에 따라 파랑에서 빨강으로 바꿀 수 있습니다" value=${!!k.idle} onSet=${(v) => save({ idle: v ? { ...clone(NEW), type: 'temp', sensor: R.temp1 ? 'temp1' : '' } : null })}/>
       ${k.idle && html`<${SceneEdit} scene=${k.idle} R=${R} onSet=${(s) => save({ idle: s })}/>`}

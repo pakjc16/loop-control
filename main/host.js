@@ -117,11 +117,36 @@ class HostSensors {
   }
 }
 
+/* 실행 중인 프로그램 이름. Windows API로 바로 읽는다: tasklist는 부팅 직후처럼 PC가 바쁘면 몇 초씩 걸리거나 답이 없다 */
+let snap;
+function snapshot() {
+  if (!snap) {
+    const k = require('koffi').load('kernel32.dll');
+    snap = { open: k.func('intptr __stdcall CreateToolhelp32Snapshot(uint32 flags, uint32 pid)'), first: k.func('int __stdcall Process32FirstW(intptr h, uint8 *e)'),
+      next: k.func('int __stdcall Process32NextW(intptr h, uint8 *e)'), close: k.func('int __stdcall CloseHandle(intptr h)') };
+  }
+  const h = snap.open(2, 0), out = [], e = Buffer.alloc(568); // PROCESSENTRY32W (x64), 이름은 44번째 바이트부터 260자
+  if (Number(h) === -1) throw new Error('프로그램 목록을 읽지 못했습니다');
+  try {
+    e.writeUInt32LE(568, 0);
+    for (let ok = snap.first(h, e); ok; ok = snap.next(h, e)) { let n = 44; while (n < 564 && e.readUInt16LE(n)) n += 2; out.push(e.toString('utf16le', 44, n).toLowerCase()); }
+  } finally { snap.close(h); }
+  if (!out.length) throw new Error('프로그램 목록이 비어 있습니다');
+  return out;
+}
 function processes() {
+  if (process.platform === 'linux') { // 시험용
+    const out = []; for (const p of fs.readdirSync('/proc')) if (/^\d+$/.test(p)) try { out.push(path.basename(fs.readlinkSync(`/proc/${p}/exe`)).toLowerCase()); } catch (_) { /* 남의 프로그램 */ }
+    return Promise.resolve(out);
+  }
+  if (process.platform !== 'win32') return Promise.resolve([]);
+  if (process.arch === 'x64') try { return Promise.resolve(snapshot()); } catch (_) { /* 아래 방법으로 */ }
+  return tasklist();
+}
+function tasklist() {
   return new Promise((res) => {
-    if (process.platform !== 'win32') return res([]);
     execFile('tasklist', ['/fo', 'csv', '/nh'], { timeout: 8000, windowsHide: true, maxBuffer: 4e6 }, (e, out) =>
       res(e ? null : [...out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1].toLowerCase())));
   });
 }
-module.exports = { HostSensors, flattenLhm, parseHelper, parseSmi, parseValue, processes };
+module.exports = { HostSensors, flattenLhm, parseHelper, parseSmi, parseValue, processes, tasklist };
