@@ -322,6 +322,6 @@ class Mouse extends EventEmitter {
 }
 /* 화면에서 온 프로그램별 규칙을 정리한다. base는 프로그램이 스스로 관리한다 */
 function checkRules(p, old) {
-  return { on: !!p.on, base: old.base, rules: (Array.isArray(p.rules) ? p.rules : []).slice(0, 50).map((r) => ({ id: String(r.id || '').slice(0, 20), exe: String(r.exe || '').slice(0, 100).trim(), stage: Number.isInteger(r.stage) && r.stage >= 0 && r.stage < STAGES ? r.stage : null, rate: RATES[r.rate] ? Number(r.rate) : null })) };
+  return { on: !!p.on, base: old.base, look: p.look === 'white' ? 'white' : 'black', rules: (Array.isArray(p.rules) ? p.rules : []).slice(0, 50).map((r) => ({ id: String(r.id || '').slice(0, 20), exe: String(r.exe || '').slice(0, 100).trim(), stage: Number.isInteger(r.stage) && r.stage >= 0 && r.stage < STAGES ? r.stage : null, rate: RATES[r.rate] ? Number(r.rate) : null })) };
 }
 module.exports = { Mouse, HidLink, SimLink, encodeDpi, decodeDpi, roundDpi, encodeButton, decodeButton, encodeMacro, decodeMacro, checkRules, crc, A, CMD, MODELS, DEFAULT_KEYS, dpiAt, keyAt, comboAt, macroAt, HEAD };

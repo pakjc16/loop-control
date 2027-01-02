@@ -1,6 +1,7 @@
 /* VXE R1 SE 마우스 화면: 감도, 버튼, 성능, 앱 연동, 매크로, 측정 */
 import { html, useState, useEffect, useRef } from './vendor/preact.js';
 import { keyName, keyOf, MODN } from './keyboard.js';
+import { TOP, UNDER, HIT } from './mouse-hit.js';
 import { uid, Seg, Check, Text, Num } from './ui.js';
 
 const NAMES = ['왼쪽', '오른쪽', '휠', '뒤쪽 옆', '앞쪽 옆', '바닥'];
@@ -19,35 +20,41 @@ function fnName(f) {
 
 /* ---------- 감도 ---------- */
 const LO = Math.log(200), HI = Math.log(18000), toPos = (d) => ((Math.log(d) - LO) / (HI - LO)) * 1000, toDpi = (p) => { const d = Math.exp(LO + (p / 1000) * (HI - LO)); const s = d > 10000 ? 100 : d > 3000 ? 100 : 50; return Math.round(d / s) * s; };
-function Dpi({ ms, run }) {
+function Dpi({ ms, run, cfg }) {
   const [d, setD] = useState(ms.dpi), timer = useRef(), busy = useRef(0);
   useEffect(() => { if (Date.now() - busy.current > 900) setD(ms.dpi); }, [JSON.stringify(ms.dpi)]);
   const put = (i, v, now) => { const n = d.map((x, k) => (k === i ? v : x)); setD(n); busy.current = Date.now(); clearTimeout(timer.current); timer.current = setTimeout(() => run('msSet', { dpi: n }), now ? 0 : 250); };
-  return html`<div class="row wrap" style="margin-bottom:8px"><span class="b">단계 수</span><${Seg} label="DPI 단계 수" value=${ms.count} items=${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)])} onPick=${(count) => run('msSet', { count })}/><span class="dim">마우스 바닥의 DPI 버튼을 누르면 차례로 바뀝니다</span></div>
+  return html`<div class="dwrap"><div class="dnow"><img src=${`art/mouse-${cfg.ms.look}.webp`} alt="" draggable=${false}/><div class="big">${ms.dpi[ms.stage]}<small>DPI</small></div><span class="dim">${ms.stage + 1}단계${ms.rate ? `, ${ms.rate}Hz` : ''}</span></div><div>
+    <div class="row wrap" style="margin-bottom:8px"><span class="b">단계 수</span><${Seg} label="DPI 단계 수" value=${ms.count} items=${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, String(n)])} onPick=${(count) => run('msSet', { count })}/><span class="dim">마우스 바닥의 DPI 버튼을 누르면 차례로 바뀝니다</span></div>
     <div class="dpis">${d.slice(0, ms.count).map((v, i) => html`<div class=${'dpi' + (ms.stage === i ? ' on' : '')} key=${i}>
       <button class="use" aria-label=${`${i + 1}단계 쓰기`} aria-pressed=${ms.stage === i} onClick=${() => run('msSet', { stage: i })}>${i + 1}단계</button>
       <input type="color" aria-label=${`${i + 1}단계 표시등 색`} value=${ms.colors[i]} onChange=${(e) => run('msSet', { colors: ms.colors.map((c, k) => (k === i ? e.target.value : c)) })}/>
       <input type="range" min="0" max="1000" aria-label=${`${i + 1}단계 DPI`} aria-valuetext=${v} value=${toPos(v)} style=${`--p:${toPos(v) / 10}%`} onInput=${(e) => put(i, toDpi(Number(e.target.value)))}/>
       <${Num} label=${`${i + 1}단계 DPI 숫자`} min=${200} max=${18000} width=${110} value=${v} onSet=${(x) => put(i, x, true)}/></div>`)}</div>
-    <p class="sm dim" style="margin-top:14px">200부터 18000까지, 10000 이하는 50씩, 그 위는 100씩 저장됩니다. 마우스 안에 저장되어 다른 PC에서도 그대로입니다.</p>`;
+    <p class="sm dim" style="margin-top:14px">200부터 18000까지, 10000 이하는 50씩, 그 위는 100씩 저장됩니다. 마우스 안에 저장되어 다른 PC에서도 그대로입니다.</p></div></div>`;
 }
 
 /* ---------- 버튼 ---------- */
-const SPOT = [['M150 30C95 34 62 78 58 150V232H140V120C136 116 134 110 134 102V82C134 72 140 64 150 62Z', 99, 150], ['M150 30C205 34 238 78 242 150V232H160V120C164 116 166 110 166 102V82C166 72 160 64 150 62Z', 201, 150], ['M150 70A9 9 0 0 1 159 79V107A9 9 0 0 1 141 107V79A9 9 0 0 1 150 70Z', 150, 93], ['M50 300C46 282 45 268 46 252H56V300Z', 50, 276], ['M46 246C46 226 48 210 51 194H57V246Z', 50, 220]];
-function Body({ ms, sel, onPick }) {
+const LOOKS = [['black', '검정'], ['white', '흰색']];
+/* 렌더한 마우스 사진. 고른 버튼은 밝은 재질로 따로 렌더한 그림에 강조색을 입혀 겹친다 */
+function Part({ src, size, width, list, ms, sel, onPick, near, setNear }) {
   const key = (i) => (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(i); } };
-  return html`<svg class="mouse" viewBox="0 0 300 470" role="group" aria-label="마우스 그림">
-    <path class="shell" d="M150 30C80 32 54 96 54 180C54 230 48 270 50 320C52 400 92 446 150 446C208 446 248 400 250 320C252 270 246 230 246 180C246 96 220 32 150 30Z"/><path class="seam" d="M58 236H242M150 132V232"/>
-    ${SPOT.map(([p, x, y], i) => html`<g class="mb" role="button" tabindex="0" aria-pressed=${sel === i} aria-label=${`${NAMES[i]} 버튼: ${fnName(ms.buttons[i])}`} onClick=${() => onPick(i)} onKeyDown=${key(i)}><path d=${p}/>${i < 2 && html`<text x=${x} y=${y}>${i + 1}</text>`}</g>`)}
-    <g class="mb low" role="button" tabindex="0" aria-pressed=${sel === 5} aria-label=${`바닥 버튼: ${fnName(ms.buttons[5])}`} onClick=${() => onPick(5)} onKeyDown=${key(5)}><circle cx="150" cy="350" r="17"/></g><text class="cap2" x="150" y="390">바닥 버튼</text></svg>`;
+  return html`<div class="mpic" style=${`width:${width}`}><img src=${src} alt="" width=${size[0]} height=${size[1]} style="height:auto" draggable=${false}/>${list.map((i) => html`<img class=${'lit' + (sel === i ? ' on' : near === i ? ' near' : '')} src=${`art/lit-${i}.webp`} alt="" draggable=${false}/>`)}
+    <svg viewBox=${`0 0 ${size[0]} ${size[1]}`} role="group" aria-label="마우스 그림">${list.map((i) => html`<path d=${HIT[i]} role="button" tabindex="0" aria-pressed=${sel === i} aria-label=${`${NAMES[i]} 버튼: ${fnName(ms.buttons[i])}`} onClick=${() => onPick(i)} onKeyDown=${key(i)} onPointerEnter=${() => setNear(i)} onPointerLeave=${() => setNear(null)}/>`)}</svg></div>`;
+}
+function Body({ ms, sel, onPick, cfg, set }) {
+  const [near, setNear] = useState(null), look = cfg.ms.look, p = { ms, sel, onPick, near, setNear };
+  return html`<div class="col" style="align-items:center;gap:20px"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tint" color-interpolation-filters="sRGB"><feFlood/><feComposite operator="in" in2="SourceAlpha"/><feBlend mode="multiply" in2="SourceGraphic"/></filter></svg>
+    <div class="mpics"><${Part} ...${p} src=${`art/mouse-${look}.webp`} size=${TOP} width="62%" list=${[0, 1, 2, 3, 4]}/><${Part} ...${p} src=${`art/under-${look}.webp`} size=${UNDER} width="32%" list=${[5]}/></div>
+    <${Seg} label="마우스 그림 색" value=${look} items=${LOOKS} onPick=${(v) => set({ ms: { ...cfg.ms, look: v } })}/></div>`;
 }
 const CAT = [['mouse', '마우스'], ['key', '키보드'], ['media', '미디어'], ['fire', '연타'], ['macro', '매크로']];
 const catOf = (f) => (['key', 'media', 'fire', 'macro'].includes(f.t) ? f.t : 'mouse');
-function Buttons({ ms, run }) {
+function Buttons({ ms, run, cfg, set }) {
   const [sel, setSel] = useState(3), cur = ms.buttons[sel], [cat, setCat] = useState(catOf(cur)), [key, setKey] = useState({ code: 0, mods: 0 }), [fire, setFire] = useState({ gap: 50, count: 3 }), [mac, setMac] = useState({ n: 0, mode: 'once', count: 2 });
   useEffect(() => { setCat(catOf(cur)); if (cur.t === 'key') setKey({ code: cur.code, mods: cur.mods }); else setKey({ code: 0, mods: 0 }); if (cur.t === 'fire') setFire({ gap: cur.gap, count: cur.count }); if (cur.t === 'macro') setMac({ n: cur.n, mode: cur.mode, count: cur.count }); }, [sel, JSON.stringify(cur)]);
   const put = (f) => run('msButton', { i: sel, f }, `${NAMES[sel]} 버튼을 ${fnName(f)}(으)로 바꿨습니다`), changed = ms.buttons.some((b, i) => b.t !== DEF[i]);
-  return html`<div class="mwrap"><${Body} ms=${ms} sel=${sel} onPick=${setSel}/>
+  return html`<div class="mwrap"><${Body} ms=${ms} sel=${sel} onPick=${setSel} cfg=${cfg} set=${set}/>
     <div class="col" style="gap:18px"><div class="btnlist" role="group" aria-label="버튼 고르기">${NAMES.map((n, i) => html`<button class="slot" aria-pressed=${sel === i} onClick=${() => setSel(i)}><span class="grow">${n} 버튼</span><span class=${ms.buttons[i].t === DEF[i] ? 'dim' : 'own'}>${fnName(ms.buttons[i])}</span></button>`)}</div>
       <section class="col" style="gap:14px;border-top:1px solid var(--line);padding-top:18px"><div class="row wrap"><h2>${NAMES[sel]} 버튼</h2>${cur.t !== DEF[sel] && html`<button class="btn quiet" onClick=${() => put({ t: DEF[sel] })}>기본값(${FN[DEF[sel]]})으로</button>`}<span class="row end"><button class="btn quiet" disabled=${!changed} onClick=${() => run('msButtonsReset', null, '버튼을 모두 기본값으로 되돌렸습니다')}>모든 버튼 기본값으로</button></span></div>
         <${Seg} label="기능 종류" value=${cat} items=${CAT} onPick=${setCat}/>

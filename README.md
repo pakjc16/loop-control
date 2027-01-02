@@ -48,6 +48,7 @@ vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 �
     npm run dist    # Windows 설치 파일 (Windows에서 실행)
 
 - `main/protocol.js` 바이트 해석과 기록 / `main/device.js` USB / `main/service.js` 전송, 저장, 알림, 자동 전환
+- `art/` 팬과 마우스 그림을 만드는 Blender 스크립트 (`pip install bpy` 뒤 `msdf.py`, `fan.py`, `mouse.py`, `pack.py` 순서), 결과는 `renderer/art`
 - `main/mouse.js` VXE R1 SE 통신 / `renderer/mouse.js` 마우스 화면
 - `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면 / `renderer/m75fx.js` 펌웨어와 같은 조명 계산
 - `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.

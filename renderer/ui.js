@@ -62,9 +62,9 @@ export function Spark({ id, unit, w = 300, h = 26 }) {
   return html`<svg width="100%" height=${h} viewBox=${`0 0 ${w} ${h}`} preserveAspectRatio="none" style="display:block" aria-hidden="true">${s && html`<path vector-effect="non-scaling-stroke" d=${s.d} fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/>`}</svg>`;
 }
 
-/* 속도가 바뀌어도 튀지 않게 각도를 직접 누적한다 */
+/* 속도가 바뀌어도 튀지 않게 각도를 직접 누적한다. 빠를수록 번진 그림을 더 겹친다 */
 function useSpin(rpm) {
-  const ref = useRef(), st = useRef({ a: 0, v: 0 });
+  const ref = useRef(), blur = useRef(), st = useRef({ a: 0, v: 0 });
   st.current.want = rpm;
   useEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -73,28 +73,23 @@ function useSpin(rpm) {
       const s = st.current, dt = Math.min(0.1, (t - last) / 1000); last = t;
       s.v += ((s.want > 30 ? s.want : 0) - s.v) * Math.min(1, dt * 2.5);
       if (!calm.matches) s.a = (s.a + s.v * dt * 0.33) % 360;
-      if (ref.current) ref.current.setAttribute('transform', `rotate(${s.a.toFixed(1)} 100 100)`);
+      if (ref.current) ref.current.style.transform = `rotate(${s.a.toFixed(1)}deg)`;
+      if (blur.current) blur.current.style.opacity = calm.matches ? 0 : Math.min(0.8, Math.max(0, (s.v - 300) / 2400)).toFixed(2);
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return ref;
+  return [ref, blur];
 }
-const range7 = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const FAN_BLADE = 'M92 76C82 60 84 40 104 25C113 21 124 23 131 28C117 38 112 55 113 78C107 73 98 72 92 76Z';
-/* 바깥 고리 = 지금 출력, 가운데 = RPM */
+/* 실제 팬처럼 렌더한 그림(art 폴더) 위에 빛나는 고리 = 지금 출력, 가운데 = RPM */
 export function FanIcon({ rpm = 0, out = 0, size = 124, kind = 'fan', color, label = false }) {
-  const g = useSpin(kind === 'pump' && rpm < 30 && out > 5 ? 0 : rpm), c = color || 'var(--accent)', on = rpm > 30, L = 2 * Math.PI * 95;
-  return html`<svg class="rotor" viewBox="0 0 200 200" width=${size} height=${size} aria-hidden="true">
-    <circle cx="100" cy="100" r="86" fill="var(--s1)"/>
-    ${kind === 'rad' && html`<g stroke="#39433c" stroke-width="3">${range7.map((k) => { const x = -72 + k * 18, y = Math.sqrt(84 * 84 - x * x); return html`<path d=${`M${100 + x} ${100 - y}V${100 + y}`}/>`; })}</g>`}
-    <circle cx="100" cy="100" r="95" fill="none" stroke="var(--s3)" stroke-width="5"/>
-    <circle class="arc" cx="100" cy="100" r="95" fill="none" stroke=${c} stroke-width="5" stroke-dasharray=${`${(L * Math.min(100, out)) / 100} ${L}`} transform="rotate(-90 100 100)"/>
-    <g ref=${g}>${kind === 'pump' ? [0, 1, 2, 3, 4, 5].map((k) => html`<path d="M100 62Q130 50 124 22" fill="none" stroke=${on ? '#69736c' : '#3e4540'} stroke-width="11" stroke-linecap="round" transform=${`rotate(${k * 60} 100 100)`}/>`)
-      : range7.map((k) => html`<path d=${FAN_BLADE} fill=${on ? (k ? '#59635d' : '#7b8780') : '#3e4540'} transform=${`rotate(${k * 40} 100 100)`}/>`)}</g>
-    <circle cx="100" cy="100" r=${label ? 45 : 30} fill="var(--bg)" stroke="var(--line)" stroke-width="2"/>
-    ${label ? html`<text x="100" y="108" text-anchor="middle" fill="#fff" style="font-family:var(--bignum)" font-size=${rpm > 999 ? 22 : 26} class="rpm" letter-spacing="-0.8">${on ? rpm : '–'}</text><text x="100" y="125" text-anchor="middle" fill="var(--dim)" style="font-family:var(--numf)" font-weight="500" font-size="13">RPM</text>` : html`<circle cx="100" cy="100" r="9" fill=${on ? c : '#555b66'}/>`}</svg>`;
+  const [spin, blur] = useSpin(rpm), c = color || 'var(--accent)', on = rpm > 30, lit = on || out > 5, R = 90.6, L = 2 * Math.PI * R, wheel = kind === 'pump' ? 'impeller' : 'rotor';
+  return html`<div class=${'rotor' + (lit ? '' : ' off') + (size === '100%' ? ' fill' : '')} style=${size === '100%' ? '' : `width:${typeof size === 'number' || /^\d+$/.test(size) ? size + 'px' : size}`} aria-hidden="true">
+    <img src=${`art/${kind === 'rad' || kind === 'pump' ? kind : 'fan'}.webp`} alt="" draggable=${false}/>
+    <div class="turn" ref=${spin}><img src=${`art/${wheel}.webp`} alt="" draggable=${false}/><img ref=${blur} src=${`art/${wheel}-blur.webp`} alt="" draggable=${false} style="opacity:0"/></div>
+    <svg viewBox="0 0 200 200"><circle class="arc halo" cx="100" cy="100" r=${R} fill="none" stroke=${c} stroke-width=${label ? 9 : 14} stroke-dasharray=${`${(L * Math.min(100, out)) / 100} ${L}`} transform="rotate(-90 100 100)"/><circle class="arc" cx="100" cy="100" r=${R} fill="none" stroke=${c} stroke-width=${label ? 3.4 : 8} stroke-dasharray=${`${(L * Math.min(100, out)) / 100} ${L}`} transform="rotate(-90 100 100)"/>
+      ${label ? html`<text x="100" y="105" text-anchor="middle" fill="#fff" style="font-family:var(--bignum)" font-size=${rpm > 999 ? 17 : 22} class="rpm" letter-spacing="-0.8">${on ? rpm : '–'}</text><text x="100" y="119" text-anchor="middle" fill="#aab1ac" style="font-family:var(--numf)" font-weight="500" font-size="11">RPM</text>` : html`<circle cx="100" cy="100" r="11" fill=${on ? c : '#555b66'}/>`}</svg></div>`;
 }
 
 /* 검색과 현재 값이 보이는 고르기 창. groups: [{name, items: [{id, name, right}]}] */

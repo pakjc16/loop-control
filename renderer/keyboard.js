@@ -65,18 +65,19 @@ function Board({ keys, defaults, layer = 0, sel, onPick, light }) {
     return () => cancelAnimationFrame(raf);
   }, [light && JSON.stringify(light)]);
   /* 넓은 글꼴이면 키 밖으로 나가는 글자만 줄인다 */
-  const fit = () => svg.current && svg.current.querySelectorAll('.cap text').forEach((t) => { t.style.fontSize = ''; const r = t.parentNode.querySelector('rect').width.baseVal.value - 8, w = t.getComputedTextLength(); if (w > r) t.style.fontSize = `${(t.getAttribute('font-size') * r) / w}px`; });
+  const fit = () => svg.current && svg.current.querySelectorAll('.cap text').forEach((t) => { t.style.fontSize = ''; const r = t.parentNode.querySelector('rect').width.baseVal.value - 16, w = t.getComputedTextLength(); if (w > r) t.style.fontSize = `${(t.getAttribute('font-size') * r) / w}px`; });
   useEffect(fit); useEffect(() => { document.fonts.addEventListener('loadingdone', fit); return () => document.fonts.removeEventListener('loadingdone', fit); }, []);
   const lit = light;
-  return html`<svg ref=${svg} class=${'kbd' + (lit ? ' lit' : '')} viewBox=${`0 0 ${16.15 * U + 24} ${6.25 * U + 24}`} role="group" aria-label="M75 키보드"><rect class="case" width=${16.15 * U + 24} height=${6.25 * U + 24} rx="16"/>
+  return html`<svg ref=${svg} class=${'kbd' + (lit ? ' lit' : '')} viewBox=${`0 0 ${16.15 * U + 24} ${6.25 * U + 24}`} role="group" aria-label="M75 키보드"><rect class="case" width=${16.15 * U + 24} height=${6.25 * U + 24} rx="16"/><defs><linearGradient id="capface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#353c37"/><stop offset="1" stop-color="#252a27"/></linearGradient><linearGradient id="capdark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d211f" stop-opacity="0.82"/><stop offset="1" stop-color="#121513" stop-opacity="0.9"/></linearGradient></defs>
     ${BAR.map((c, i) => html`<rect data-rc=${lit ? `5,${c}` : undefined} class="lbar" x=${12 + 1.45 * U} y=${12 + 6 + i * 9.5} width="12" height="7.5" rx="1"/>`)}
     ${POS.map((k) => {
       const x = 12 + k.x * U, y = 12 + k.y * U, w = k.w * U - G, h = U - G;
-      if (lit) return html`<rect data-rc=${`${k.r},${k.c}`} x=${x} y=${y} width=${w} height=${h} rx="8"/>`;
-      const i = at(layer, k), code = keys[i], under = layer && code === 1, full = capName(under ? keys[at(0, k)] : code), own = code !== defaults[i], parts = full.split(/(?<=\+)|\s/).filter(Boolean), fs = Math.min(19, ...parts.map((p) => (w - 8) / (p.length * (/[가-힣]/.test(p) ? 0.95 : 0.62))));
-      const L = parts.length > 1 && full.length * fs * 0.62 > w - 8 ? parts.slice(0, 3) : [full], f = L.length > 1 ? Math.min(14, fs) : Math.min(fs, (w - 8) / (full.length * (/[가-힣]/.test(full) ? 0.95 : 0.62)));
+      const face = html`<rect class="face" x=${x + 4} y=${y + 2.5} width=${w - 8} height=${h - 10} rx="6"/>`;
+      if (lit) return html`<g><rect data-rc=${`${k.r},${k.c}`} x=${x} y=${y} width=${w} height=${h} rx="8"/>${face}</g>`;
+      const i = at(layer, k), code = keys[i], under = layer && code === 1, full = capName(under ? keys[at(0, k)] : code), own = code !== defaults[i], parts = full.split(/(?<=\+)|\s/).filter(Boolean), fs = Math.min(19, ...parts.map((p) => (w - 16) / (p.length * (/[가-힣]/.test(p) ? 0.95 : 0.62))));
+      const L = parts.length > 1 && full.length * fs * 0.62 > w - 16 ? parts.slice(0, 3) : [full], f = L.length > 1 ? Math.min(14, fs) : Math.min(fs, (w - 16) / (full.length * (/[가-힣]/.test(full) ? 0.95 : 0.62)));
       return html`<g class=${'cap' + (under ? ' under' : '') + (own ? ' own' : '')} role="button" tabindex="0" aria-label=${`${keyName(keys[at(0, k)])} 자리: ${full}`} aria-pressed=${sel === i} data-key=${i} onClick=${() => onPick(i)} onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(i); } }}>
-        <rect x=${x} y=${y} width=${w} height=${h} rx="8"/>${L.map((t, n) => html`<text x=${x + w / 2} y=${y + h / 2 + (n - (L.length - 1) / 2) * f * 1.15 + f * 0.35} font-size=${f.toFixed(1)}>${t}</text>`)}${own && html`<circle cx=${x + w - 8} cy=${y + 8} r="3.5"/>`}</g>`;
+        <rect x=${x} y=${y} width=${w} height=${h} rx="8"/>${face}${L.map((t, n) => html`<text x=${x + w / 2} y=${y + h / 2 - 2.5 + (n - (L.length - 1) / 2) * f * 1.15 + f * 0.35} font-size=${f.toFixed(1)}>${t}</text>`)}${own && html`<circle cx=${x + w - 8} cy=${y + 8} r="3.5"/>`}</g>`;
     })}</svg>`;
 }
 
