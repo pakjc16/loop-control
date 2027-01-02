@@ -117,6 +117,25 @@ class HostSensors {
   }
 }
 
+/* Windows 포인터 설정. 제어판의 '포인터 속도'와 '포인터 정확도 향상'과 같은 값이다 */
+let spi;
+function pointerApi() {
+  if (process.platform !== 'win32') throw new Error('Windows에서만 바꿀 수 있습니다');
+  if (!spi) { const u = require('koffi').load('user32.dll'); spi = { buf: u.func('int __stdcall SystemParametersInfoW(uint32 a, uint32 b, uint8 *p, uint32 f)'), val: u.func('SystemParametersInfoW', 'int __stdcall', ['uint32', 'uint32', 'intptr', 'uint32']) }; }
+  return spi;
+}
+function pointer() {
+  const api = pointerApi(), m = Buffer.alloc(12), s = Buffer.alloc(4);
+  if (!api.buf(3, 0, m, 0) || !api.buf(0x70, 0, s, 0)) throw new Error('Windows 포인터 설정을 읽지 못했습니다');
+  return { accel: m.readInt32LE(8) !== 0, speed: s.readInt32LE(0) };
+}
+function setPointer({ accel, speed }) {
+  const api = pointerApi();
+  if (accel != null) { const m = Buffer.alloc(12); (accel ? [6, 10, 1] : [0, 0, 0]).forEach((v, i) => m.writeInt32LE(v, i * 4)); if (!api.buf(4, 0, m, 3)) throw new Error('Windows 포인터 설정을 바꾸지 못했습니다'); }
+  if (speed != null) { const v = Math.round(Number(speed)); if (!(v >= 1 && v <= 20)) throw new Error('포인터 속도는 1~20입니다'); if (!api.val(0x71, 0, v, 3)) throw new Error('Windows 포인터 설정을 바꾸지 못했습니다'); }
+  return pointer();
+}
+
 /* 실행 중인 프로그램 이름. Windows API로 바로 읽는다: tasklist는 부팅 직후처럼 PC가 바쁘면 몇 초씩 걸리거나 답이 없다 */
 let snap;
 function snapshot() {
@@ -149,4 +168,4 @@ function tasklist() {
       res(e ? null : [...out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1].toLowerCase())));
   });
 }
-module.exports = { HostSensors, flattenLhm, parseHelper, parseSmi, parseValue, processes, tasklist };
+module.exports = { HostSensors, flattenLhm, parseHelper, parseSmi, parseValue, processes, tasklist, pointer, setPointer };

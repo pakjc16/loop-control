@@ -26,7 +26,7 @@ for (let i = 0; i < 12; i++) { N[58 + i] = 'F' + (i + 1); N[104 + i] = 'F' + (i 
 ['다음 효과', '이전 효과', '조명 +', '조명 −', '효과 빠르게', '효과 느리게', '다음 색', '흐름 방향', '블루투스 1', '블루투스 2', '블루투스 3', '다시 페어링', '무선 진단', '자동 입력', '배터리 보기', 'Win 잠금', 'WASD·화살표 바꾸기', '윈도우 모드', '안드로이드 모드', '맥 모드', 'iOS 모드', '공장 초기화', '연결 표시 켬/끔', 'Caps 표시 켬/끔', '배터리 표시 켬/끔'].forEach((t, i) => { N[0x7e00 + i] = t; });
 for (let i = 0; i < 16; i++) N[0x7700 + i] = '매크로 ' + (i + 1);
 [1, 2, 3].forEach((l) => { N[0x5220 + l] = l === 1 ? 'Fn' : `${l}층 (누르는 동안)`; N[0x5260 + l] = `${l}층 켬/끔`; });
-const MODN = [['Ctrl', 0x0100], ['Shift', 0x0200], ['Alt', 0x0400], ['Win', 0x0800]];
+export const MODN = [['Ctrl', 0x0100], ['Shift', 0x0200], ['Alt', 0x0400], ['Win', 0x0800]];
 export function keyName(k) {
   if (N[k] != null) return N[k];
   if (k > 0xff && k < 0x1000 && N[k & 0xff]) return MODN.filter(([, m]) => k & m).map(([t]) => t).concat(N[k & 0xff]).join('+');
@@ -136,12 +136,14 @@ function Apps({ kb, cfg, snap, set, run }) {
       <${Check} label="LOOP 알림이 울리면 키보드를 빨갛게 깜빡이기" note="펌프 멈춤과 직접 만든 알림에 함께 반응합니다" value=${k.alarm} onSet=${(v) => save({ alarm: v })}/></div>`;
 }
 
+/* 누른 키 -> HID 번호 */
+export const keyOf = (e) => { const m = { Backspace: 42, Tab: 43, Enter: 40, Escape: 41, Space: 44, Delete: 76, Insert: 73, Home: 74, End: 77, PageUp: 75, PageDown: 78, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51, Quote: 52, Backquote: 53, Comma: 54, Period: 55, Slash: 56, Lang1: 144, Lang2: 145, PrintScreen: 70 }, c = e.code; if (m[c]) return m[c]; let x = /^Key([A-Z])$/.exec(c); if (x) return 4 + x[1].charCodeAt(0) - 65; x = /^Digit(\d)$/.exec(c); if (x) return x[1] === '0' ? 39 : 29 + Number(x[1]); x = /^F(\d+)$/.exec(c); return x && Number(x[1]) <= 12 ? 57 + Number(x[1]) : 0; };
+
 const STEP = { text: '글자 입력', key: '키 누르기', wait: '기다리기' };
 function Macros({ kb, run, toast }) {
   const [n, setN] = useState(0), [draft, setDraft] = useState(null), cur = kb.macros[n], steps = draft || cur.steps, dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(cur.steps);
   const edit = (i, p) => setDraft(steps.map((s, k) => (k === i ? { ...s, ...p } : s))), used = (i) => kb.macros[i].steps.length > 0, on = kb.keys.indexOf(0x7700 + n);
   const pick = (i) => { if (dirty) return toast('저장하지 않은 내용이 있습니다. 먼저 저장하거나 되돌리세요', true); setN(i); setDraft(null); return undefined; };
-  const keyOf = (e) => { const m = { Backspace: 42, Tab: 43, Enter: 40, Escape: 41, Space: 44, Delete: 76, Insert: 73, Home: 74, End: 77, PageUp: 75, PageDown: 78, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Minus: 45, Equal: 46, BracketLeft: 47, BracketRight: 48, Backslash: 49, Semicolon: 51, Quote: 52, Backquote: 53, Comma: 54, Period: 55, Slash: 56, Lang1: 144, Lang2: 145, PrintScreen: 70 }, c = e.code; if (m[c]) return m[c]; let x = /^Key([A-Z])$/.exec(c); if (x) return 4 + x[1].charCodeAt(0) - 65; x = /^Digit(\d)$/.exec(c); if (x) return x[1] === '0' ? 39 : 29 + Number(x[1]); x = /^F(\d+)$/.exec(c); return x && Number(x[1]) <= 12 ? 57 + Number(x[1]) : 0; };
   return html`${!kb.unlocked && html`<div class="card up row wrap" style="margin-bottom:20px;gap:20px"><div class="grow"><h2>${kb.unlock ? 'Esc와 Enter를 같이 누르고 계세요' : '매크로를 바꾸려면 잠금을 풀어주세요'}</h2>
         ${kb.unlock ? html`<div class="meter" role="progressbar" aria-valuenow=${(50 - kb.unlock.left) * 2}><i style=${`width:${(50 - kb.unlock.left) * 2}%`}></i></div><p class="dim">5초 뒤에 풀립니다. 그만두려면 케이블을 뺐다 꽂으세요.</p>` : html`<p class="dim">다른 프로그램이 몰래 매크로를 심지 못하게 키보드가 막고 있습니다. 케이블을 빼면 다시 잠깁니다.</p>`}</div>
         ${!kb.unlock && html`<button class="btn main" onClick=${() => run('kbUnlock')}>잠금 풀기</button>`}</div>`}
