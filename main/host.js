@@ -121,7 +121,7 @@ class HostSensors {
 let spi;
 function pointerApi() {
   if (process.platform !== 'win32') throw new Error('Windows에서만 바꿀 수 있습니다');
-  if (!spi) { const u = require('koffi').load('user32.dll'); spi = { buf: u.func('int __stdcall SystemParametersInfoW(uint32 a, uint32 b, uint8 *p, uint32 f)'), val: u.func('SystemParametersInfoW', 'int __stdcall', ['uint32', 'uint32', 'intptr', 'uint32']) }; }
+  if (!spi) { const u = require('koffi').load('user32.dll'); spi = { buf: u.func('int __stdcall SystemParametersInfoW(uint32 a, uint32 b, uint8 *p, uint32 f)'), val: u.func('SystemParametersInfoW', 'int', ['uint32', 'uint32', 'intptr', 'uint32']) }; }
   return spi;
 }
 function pointer() {
