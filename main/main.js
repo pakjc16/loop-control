@@ -5,11 +5,12 @@ const fs = require('fs');
 const crypto = require('crypto');
 const P = require('./protocol');
 const { Store } = require('./store');
-const { HostSensors } = require('./host');
+const { HostSensors, pointer, setPointer } = require('./host');
 const { Service } = require('./service');
 const { compile } = require('./formula');
 const { Updater } = require('./updater');
 const { Keyboard, HidLink, SimLink, checkScene } = require('./keyboard');
+const M = require('./mouse');
 
 const SIM = process.argv.includes('--sim');
 const HIDDEN = process.argv.includes('--hidden');
@@ -17,8 +18,8 @@ if (process.env.LOOP_DATA) app.setPath('userData', process.env.LOOP_DATA);
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('local.loop.control');
 
-let win, tray, store, host, service, updater, keyboard, quitting = false;
-const widgets = new Map();
+let win, tray, store, host, service, updater, keyboard, mouse, quitting = false;
+const widgets = new Map(), simPointer = { accel: true, speed: 10 };
 const ICON = path.join(__dirname, '..', 'build', 'icon.png'), TRAY = path.join(__dirname, '..', 'build', 'tray.png');
 const SENSOR_DIR = app.isPackaged ? path.join(process.resourcesPath, 'sensor') : path.join(__dirname, '..', 'sensor');
 const web = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true };
@@ -102,10 +103,10 @@ function buildTray() {
 /* ---------- 화면에서 오는 요청 ---------- */
 const str = (v, n = 60) => String(v == null ? '' : v).slice(0, n);
 const api = {
-  init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state, kb: keyboard.state() }),
+  init: () => ({ config: publicConfig(), settings: service.settings, snap: service.snapshot(), update: updater.state, kb: keyboard.state(), mouse: mouse.state() }),
   save: (p) => service.prepare(p.fans).then(() => service.write({ fans: p.fans, offsets: p.offsets, flowPulses: p.flowPulses, light: p.light }, 'save')).then((r) => { if (p.fans && !r.same) { store.set({ activeProfile: null }); pushConfig(); } return r; }),
   config: (patch) => {
-    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont', 'fontAll', 'kb'];
+    const allow = ['fanNames', 'tempNames', 'pumps', 'pumpAsked', 'mixers', 'autoRules', 'autoOn', 'defaultProfile', 'alarms', 'widgets', 'tiles', 'lhmUrl', 'lhmPath', 'startHidden', 'logCsv', 'accent', 'fanKinds', 'fanColors', 'fanOff', 'appName', 'tone', 'scale', 'glow', 'startTab', 'sensorNames', 'titleFont', 'fontAll', 'kb', 'ms'];
     const p = Object.fromEntries(Object.entries(patch).filter(([k]) => allow.includes(k)));
     if (p.lhmUrl && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(p.lhmUrl)) throw new Error('이 PC의 주소(127.0.0.1)만 쓸 수 있습니다');
     if (p.accent && !/^#[0-9a-f]{6}$/i.test(p.accent)) throw new Error('색상 형식이 다릅니다');
@@ -117,6 +118,7 @@ const api = {
     if (p.titleFont != null && !/^[\p{L}\p{N} _.()-]{1,50}$/u.test(p.titleFont)) throw new Error('글꼴 이름에 쓸 수 없는 글자가 있습니다');
     if (p.fontAll != null) p.fontAll = !!p.fontAll;
     if (p.kb) p.kb = { on: !!p.kb.on, alarm: !!p.kb.alarm, idle: checkScene(p.kb.idle), rules: (Array.isArray(p.kb.rules) ? p.kb.rules : []).slice(0, 50).map((r) => ({ id: str(r.id, 20), exe: str(r.exe, 100).trim(), scene: checkScene(r.scene) })).filter((r) => r.scene) };
+    if (p.ms) p.ms = M.checkRules(p.ms, store.data.ms);
     if (p.appName != null) p.appName = str(p.appName, 14).trim() || 'LOOP';
     if (p.scale != null) p.scale = Math.min(1.3, Math.max(0.8, Number(p.scale) || 1));
     if (p.mixers) {
@@ -205,6 +207,24 @@ const api = {
     const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
     return r.canceled ? null : keyboard.restore(JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')));
   },
+  msSet: (p) => mouse.set(p || {}),
+  msButton: ({ i, f }) => mouse.setButton(i, f),
+  msButtonsReset: () => mouse.resetButtons(),
+  msMacro: async ({ n, steps }) => { if (!Array.isArray(steps)) throw new Error('잘못된 매크로입니다'); await mouse.saveMacro(n, steps); return true; },
+  msRestoreFirst: () => mouse.restoreFirst(),
+  msExport: async () => {
+    if (!mouse.connected) throw new Error('마우스가 연결되어 있지 않습니다');
+    const data = mouse.backup(), r = await dialog.showSaveDialog(win, { defaultPath: 'mouse-settings.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+    if (!r.canceled) fs.writeFileSync(r.filePath, JSON.stringify(data));
+    return !r.canceled;
+  },
+  msImport: async () => {
+    const r = await dialog.showOpenDialog(win, { filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
+    if (r.canceled) return false;
+    await mouse.restore(JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8'))); return true;
+  },
+  pointer: () => (SIM ? simPointer : pointer()),
+  pointerSet: (p) => (SIM ? Object.assign(simPointer, p) : setPointer(p || {})),
   /* 글꼴 파일은 이 PC의 LOOP 폴더로만 복사한다. 재배포를 막은 글꼴도 쓸 수 있게 앱에는 넣지 않는다 */
   fontPick: async () => {
     const r = await dialog.showOpenDialog(win, { title: '글꼴 파일 고르기', filters: [{ name: '글꼴', extensions: ['otf', 'ttf', 'woff2'] }], properties: ['openFile'] });
@@ -239,7 +259,7 @@ app.on('before-quit', (e) => {
   quitting = true;
   if (service && service.spin) { e.preventDefault(); const t = service.spin; service.spinEnd().catch(() => { service.spin = null; }).finally(() => { if (service.spin === t) service.spin = null; app.quit(); }); }
 });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); if (keyboard) keyboard.stop(); if (service) service.stop(); if (store) store.save(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); if (keyboard) keyboard.stop(); if (mouse) mouse.stop(); if (service) service.stop(); if (store) store.save(); });
 app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark';
   store = new Store(app.getPath('userData'));
@@ -250,13 +270,20 @@ app.whenReady().then(async () => {
   const simKb = SIM && new SimLink();
   keyboard = new Keyboard({ store, makeLink: () => (SIM ? simKb : new HidLink()) });
   if (process.argv.includes('--sim-stuck')) simDev.readRaw = () => new Promise(() => {}); // 시험용: Quadro가 답하지 않는 상황
-  if (SIM) global.loopTest = { keyboard, service, link: simKb };
+  const simMs = SIM && new M.SimLink();
+  mouse = new M.Mouse({ store, list: () => (SIM ? [simMs] : M.HidLink.list().map((d) => new M.HidLink(d))) });
+  service.extra = () => mouse.readings();
+  if (SIM) global.loopTest = { keyboard, service, link: simKb, mouse, mouseLink: simMs };
   log(`LOOP ${app.getVersion()} 시작${HIDDEN ? ' (트레이)' : ''}`);
   let seen = ''; const note = () => { const s = (keyboard.connected ? '키보드 연결' : '키보드 없음: ' + (keyboard.error || '여는 중')) + ', 장면: ' + ((keyboard.scene && keyboard.scene.name) || '원래 효과'); if (s !== seen) { seen = s; log(s); } };
   keyboard.on('state', () => { note(); send('kb', keyboard.state()); });
   keyboard.on('trouble', (m) => log('키보드 오류: ' + m));
+  let last = ''; mouse.on('state', () => { const s = mouse.connected ? `마우스 연결: ${mouse.info.model} ${mouse.info.version}, 장면: ${(mouse.applied && mouse.applied.name) || '평소 설정'}` : '마우스 없음: ' + mouse.error; if (s !== last) { last = s; log(s); } send('mouse', mouse.state()); });
+  mouse.on('trouble', (m) => log('마우스 오류: ' + m));
+  mouse.on('low', (v) => notify('마우스 배터리 ' + v + '%', '케이블을 꽂아 충전하세요'));
   service.on('tick', () => send('tick', service.snapshot()));
   keyboard.start(() => ({ readings: service.readings, alarms: service.activeAlarms(), procs: service.procs }));
+  mouse.start(() => ({ procs: service.procs }));
   service.on('settings', () => send('settings', service.settings));
   service.on('config', pushConfig);
   service.on('alarm', (a, detail) => notify(a.builtin ? '펌프 확인 필요' : '알림: ' + a.name, detail));

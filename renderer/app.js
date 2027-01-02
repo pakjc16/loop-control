@@ -2,11 +2,13 @@ import { html, render, useState, useEffect, useRef } from './vendor/preact.js';
 import { applyFont, call, clone, same, uid, fmt, num, FanIcon, Num, Text, Seg, Slide, Check, SensorPick, Chart, COLORS, Spark, spark, feed, seed, Picker, sensorGroups, isLimit } from './ui.js';
 import { CurveEditor, interp } from './curve.js';
 import { Keyboard } from './keyboard.js';
+import { Mouse } from './mouse.js';
 
-const TABS = [['home', '장치'], ['cool', '냉각'], ['sensor', '센서'], ['log', '기록'], ['light', '조명'], ['kbd', '키보드'], ['profile', '프로필'], ['widget', '위젯'], ['alarm', '알림'], ['look', '꾸미기'], ['set', '설정']];
+const TABS = [['home', '장치'], ['cool', '냉각'], ['sensor', '센서'], ['log', '기록'], ['light', '조명'], ['kbd', '키보드'], ['mouse', '마우스'], ['profile', '프로필'], ['widget', '위젯'], ['alarm', '알림'], ['look', '꾸미기'], ['set', '설정']];
 const ICON = {
   home: 'M3 11L12 4L21 11V20H14V14H10V20H3Z', cool: 'M3 20V4M3 20H21M6 16C11 16 11 8 20 7', sensor: 'M10 14V5A2 2 0 0 1 14 5V14A4.5 4.5 0 1 1 10 14ZM17 6H21M17 10H20', log: 'M3 13H7L10 5L14 19L17 11H21',
   light: 'M9 21H15M8 14A6.5 6.5 0 1 1 16 14C15 15 15 16 15 17H9C9 16 9 15 8 14Z', profile: 'M4 7H13M17 7H20M4 17H7M11 17H20M15 5V9M9 15V19', widget: 'M3 4H11V11H3ZM15 4H21V11H15ZM3 15H9V20H3ZM13 15H21V20H13Z',
+  mouse: 'M12 3A6 6 0 0 1 18 9V15A6 6 0 0 1 6 15V9A6 6 0 0 1 12 3ZM12 7V11',
   kbd: 'M3 6H21V18H3ZM7 10H7.1M11 10H11.1M15 10H15.1M17 10H17.1M8 14H16', alarm: 'M5 17H19L17 14V10A5 5 0 0 0 7 10V14ZM10 20H14', look: 'M4 20C8 20 9 18 9 15L18 4L21 7L10 16', set: 'M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9M12 2V6M12 18V22M2 12H6M18 12H22M5 5L8 8M16 16L19 19M19 5L16 8M8 16L5 19'
 };
 const srcValue = (snap, s) => { if (!s || !snap.status) return null; const n = Number(s.slice(4)) - 1; return s.startsWith('temp') ? snap.status.temps[n] : snap.status.soft[n]; };
@@ -14,7 +16,7 @@ const srcName = (cfg, s) => { if (!s) return '장치에 저장된 센서'; const
 
 function App() {
   const [cfg, setCfg] = useState(null), [snap, setSnap] = useState(null), [dev, setDev] = useState(null), [draft, setDraft] = useState(null);
-  const [tab, setTab] = useState('home'), [sel, setSel] = useState(0), [busy, setBusy] = useState(false), [toasts, setToasts] = useState([]), [kb, setKb] = useState(null), [up, setUp] = useState({ status: 'none' });
+  const [tab, setTab] = useState('home'), [sel, setSel] = useState(0), [busy, setBusy] = useState(false), [toasts, setToasts] = useState([]), [kb, setKb] = useState(null), [ms, setMs] = useState(null), [up, setUp] = useState({ status: 'none' });
   const refs = useRef({});
   refs.current = { dev, draft };
   const toast = (t, bad) => { const id = uid(); setToasts((l) => [...l.slice(-3), { id, t, bad }]); setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), bad ? 8000 : 4000); };
@@ -25,8 +27,8 @@ function App() {
     if (!d || !old || same(d, pick(old))) setDraft(clone(pick(s))); // 편집 중인 내용은 덮어쓰지 않는다
   };
   useEffect(() => {
-    call('init').then((r) => { setUp({ ...r.update }); setCfg(r.config); setKb(r.kb); seed().then(() => setSnap(r.snap)); takeDev(r.settings); if (TABS.some((t) => t[0] === r.config.startTab)) setTab(r.config.startTab); });
-    window.loop.on('tick', (x) => { feed(x.readings); setSnap(x); }); window.loop.on('update', (u) => setUp({ ...u })); window.loop.on('config', setCfg); window.loop.on('kb', setKb); window.loop.on('settings', takeDev);
+    call('init').then((r) => { setUp({ ...r.update }); setCfg(r.config); setKb(r.kb); setMs(r.mouse); seed().then(() => setSnap(r.snap)); takeDev(r.settings); if (TABS.some((t) => t[0] === r.config.startTab)) setTab(r.config.startTab); });
+    window.loop.on('tick', (x) => { feed(x.readings); setSnap(x); }); window.loop.on('update', (u) => setUp({ ...u })); window.loop.on('config', setCfg); window.loop.on('kb', setKb); window.loop.on('mouse', setMs); window.loop.on('settings', takeDev);
     window.loop.on('toast', (t) => toast(t.title + ': ' + t.body, /실패|확인|알림/.test(t.title)));
   }, []);
   useEffect(() => { if (cfg) { document.documentElement.style.setProperty('--accent', cfg.accent); Object.assign(document.documentElement.dataset, { tone: cfg.tone, glow: cfg.glow ? 'on' : 'off' }); } }, [cfg && cfg.accent, cfg && cfg.tone, cfg && cfg.glow]);
@@ -45,9 +47,9 @@ function App() {
     try { const r = await call('save', p); const s = (await call('init')).settings; setDev(s); setDraft(clone(pick(s))); toast(r.same ? '바뀐 값이 없습니다' : 'Quadro에 저장했습니다'); } catch (e) { toast(e.message, true); }
     setBusy(false);
   };
-  const ctx = { cfg, snap, dev, draft, setDraft, setFan, set, run, toast, sel, setSel, setTab, up, kb };
-  const Page = { home: Home, cool: Cooling, sensor: SensorHome, light: Light, kbd: Keyboard, profile: Profiles, widget: Widgets, log: Log, alarm: Alarms, look: Look, set: Settings }[tab];
-  const free = ['kbd', 'widget', 'log', 'alarm', 'set', 'profile', 'home', 'look', 'sensor'].includes(tab);
+  const ctx = { cfg, snap, dev, draft, setDraft, setFan, set, run, toast, sel, setSel, setTab, up, kb, ms };
+  const Page = { home: Home, cool: Cooling, sensor: SensorHome, light: Light, kbd: Keyboard, mouse: Mouse, profile: Profiles, widget: Widgets, log: Log, alarm: Alarms, look: Look, set: Settings }[tab];
+  const free = ['kbd', 'mouse', 'widget', 'log', 'alarm', 'set', 'profile', 'home', 'look', 'sensor'].includes(tab);
   const note = snap.sim ? '가상 장치로 실행 중입니다. 표시되는 값은 실제 온도가 아닙니다.' : snap.vendor ? 'aquasuite가 실행 중이라 읽기만 합니다. 저장하려면 aquasuite와 Aquacomputer Service를 종료하세요.' : !snap.connected ? snap.error || 'QUADRO에 연결하는 중입니다' : snap.feedError ? snap.feedError + '. 이 센서를 쓰는 팬은 폴백 출력으로 돕니다.' : '';
   return html`<header class="top"><div class="logo">${cfg.appName}</div><span class=${'state' + (snap.live ? ' on' : '')}>${snap.live ? '실시간' : '연결 안 됨'}</span>
       ${['available', 'downloading', 'installing'].includes(up.status) && html`<button class="btn main upd" disabled=${up.status !== 'available'} onClick=${() => run('updateInstall')}>${up.status === 'available' ? `${up.version}으로 업데이트` : up.status === 'downloading' ? `받는 중 ${up.percent}%` : '설치하고 다시 켜는 중'}</button>`}</header>

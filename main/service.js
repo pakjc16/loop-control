@@ -67,7 +67,7 @@ class Service extends EventEmitter {
         });
         R.volt = { name: '12V 전압', unit: 'V', value: st.volt, group: 'QUADRO' };
       }
-      Object.assign(R, this.sim && this.device && this.device.hostReadings ? this.device.hostReadings() : {}, this.host.readings());
+      Object.assign(R, this.sim && this.device && this.device.hostReadings ? this.device.hostReadings() : {}, this.host.readings(), this.extra ? this.extra() : {});
       const slots = new Array(P.SOFTS).fill(null);
       for (const m of this.cfg.mixers) {
         let v = mix(m, (id) => (R[id] ? R[id].value : null));

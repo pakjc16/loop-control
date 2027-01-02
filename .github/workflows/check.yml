@@ -17,6 +17,8 @@ jobs:
       - run: npm test
       - name: Read running programs
         run: node -e "const{processes,tasklist}=require('./main/host');(async()=>{for(let i=0;i<4;i++){const t=Date.now(),l=await processes();console.log('API',Date.now()-t,'ms',l.length)}const a=await processes(),b=await tasklist(),miss=[...new Set(b)].filter(x=>!a.includes(x)&&!/^(system idle process|tasklist.exe|conhost.exe|wmiprvse.exe)$/.test(x));console.log('tasklist',b.length,'빠진 것',miss);if(!a.includes('node.exe')||miss.length)process.exit(1)})()"
+      - name: Pointer settings and mouse listing
+        run: node -e "const{pointer,setPointer}=require('./main/host'),a=require('assert'),p=pointer();console.log('포인터',p);a.deepEqual(setPointer({accel:!p.accel,speed:p.speed===10?7:10}),{accel:!p.accel,speed:p.speed===10?7:10});a.deepEqual(setPointer(p),p);console.log('마우스 목록',require('./main/mouse').HidLink.list())"
       - name: Start hidden in the tray
         run: node test/hidden.cjs
       - run: node test/e2e.cjs

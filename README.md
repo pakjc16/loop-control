@@ -24,6 +24,14 @@ M75 커스텀 펌웨어(SMK 기반)가 들어 있는 키보드를 유선으로 �
 
 vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 하나만 쓰세요.
 
+## 마우스 (VXE R1 SE, SE+, SE+ Silent)
+2.4GHz 수신기나 케이블로 연결하면 마우스 탭에서 설정합니다. ATK HUB는 필요 없고, 마우스 펌웨어는 바꾸지 않습니다. 블루투스로는 설정할 수 없습니다.
+
+- 감도: DPI 8단계와 단계별 표시등 색. 버튼: 여섯 개 버튼에 마우스, 키보드, 미디어, 연타, 매크로 기능.
+- 성능: 폴링레이트, 디바운스, LOD, 모션 싱크, 직선 보정, 리플 제어, 센서 성능, 절전, Windows 포인터 가속과 속도.
+- 앱 연동: 프로그램이 켜지면 DPI와 폴링레이트를 바꾸고 꺼지면 되돌립니다. 측정: 실제 폴링레이트와 이중 클릭.
+- 처음 연결할 때 읽은 설정을 LOOP 폴더의 `mouse`에 남기고, 쓴 값은 다시 읽어 확인합니다.
+
 ## 글꼴
 제목과 큰 숫자는 스스로넷 설립체(establish Retrosans)로 보입니다. 꾸미기 > 제목 글꼴 > 글꼴 파일에서 가지고 있는 OTF, TTF, WOFF2 파일을 고르면 제목과 큰 숫자에 적용됩니다. 파일은 `%APPDATA%/LOOP`에만 복사됩니다.
 
@@ -40,6 +48,8 @@ vial.rocks나 SignalRGB와 동시에 켜 두면 서로 방해할 수 있으니 �
     npm run dist    # Windows 설치 파일 (Windows에서 실행)
 
 - `main/protocol.js` 바이트 해석과 기록 / `main/device.js` USB / `main/service.js` 전송, 저장, 알림, 자동 전환
+- `art/` 팬과 마우스 그림을 만드는 Blender 스크립트 (`pip install bpy` 뒤 `msdf.py`, `fan.py`, `mouse.py`, `pack.py` 순서), 결과는 `renderer/art`
+- `main/mouse.js` VXE R1 SE 통신 / `renderer/mouse.js` 마우스 화면
 - `main/keyboard.js` M75 통신과 앱 연동 조명 / `renderer/keyboard.js` 키보드 화면 / `renderer/m75fx.js` 펌웨어와 같은 조명 계산
 - `renderer/` 화면. 설정과 백업은 `%APPDATA%/LOOP`에 있습니다.
 
